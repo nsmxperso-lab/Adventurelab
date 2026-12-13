@@ -41,23 +41,26 @@ export function renduMeteo(j) {
       vent ${nombre(d.wind_speed_10m_max[i])} km/h<br><span class="petit">rafales ${nombre(d.wind_gusts_10m_max[i])}</span></div>`;
   }).join('');
   const maintenant = Date.now();
+  const nb = '\u00a0';
   let lignes = '';
-  let n = 0;
+  let n = 0, jourPrec = '';
   for (let i = 0; i < h.time.length && n < 16; i++) {
     const t = new Date(h.time[i]);
     if (t.getTime() < maintenant - 3600e3 || t.getHours() % 3) continue;
     n++;
+    const jour = t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' });
+    if (jour !== jourPrec) { lignes += `<tr class="jour"><td colspan="5">${jour}</td></tr>`; jourPrec = jour; }
     const res = ressenti(h.temperature_2m[i], h.wind_speed_10m[i]);
-    lignes += `<tr><td>${t.toLocaleDateString('fr-FR', { weekday: 'short' })} ${t.getHours()} h</td><td>${nombre(h.temperature_2m[i])}° <span class="petit">(${nombre(res)}°)</span></td>
-      <td>${nombre(h.wind_speed_10m[i])} <span class="petit">/ ${nombre(h.wind_gusts_10m[i])}</span></td>
-      <td>${h.snowfall[i] > 0 ? `${nombre(h.snowfall[i], 1)} cm` : h.precipitation[i] > 0 ? `${nombre(h.precipitation[i], 1)} mm` : '–'}</td>
-      <td>${h.freezing_level_height && h.freezing_level_height[i] != null ? nombre(h.freezing_level_height[i]) + ' m' : '–'}</td></tr>`;
+    const precip = h.snowfall[i] > 0 ? `${nombre(h.snowfall[i], 1)}${nb}cm` : h.precipitation[i] > 0 ? `${nombre(h.precipitation[i], 1)}${nb}mm` : '–';
+    const iso = h.freezing_level_height && h.freezing_level_height[i] != null ? `${nombre(h.freezing_level_height[i])}${nb}m` : '–';
+    lignes += `<tr><td>${t.getHours()}${nb}h</td><td><b>${nombre(h.temperature_2m[i])}°</b> <span class="petit">${nombre(res)}°</span></td>
+      <td>${nombre(h.wind_speed_10m[i])} <span class="petit">/${nb}${nombre(h.wind_gusts_10m[i])}</span></td><td>${precip}</td><td>${iso}</td></tr>`;
   }
   const quand = new Date(j._date);
   return `<div class="meteo-jours">${jours}</div>
-    <h3 style="margin-top:12px">Heure par heure</h3>
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums">
-      <thead><tr class="petit" style="text-align:left"><th>Quand</th><th>Temp. (ressenti)</th><th>Vent / rafales km/h</th><th>Précip.</th><th>Iso 0 °C</th></tr></thead>
+    <h3 style="margin-top:14px">Heure par heure</h3>
+    <div class="defile"><table class="horaire">
+      <thead><tr><th>Heure</th><th>Temp. <span>ressenti</span></th><th>Vent <span>rafales</span></th><th>Précip.</th><th>Iso 0°</th></tr></thead>
       <tbody>${lignes}</tbody></table></div>
     <p class="petit">Prévision du ${quand.toLocaleDateString('fr-FR')} à ${quand.getHours()} h ${String(quand.getMinutes()).padStart(2, '0')}${j.elevation ? `, calculée pour ${nombre(j.elevation)} m d’altitude` : ''}. Données : Open-Meteo.com. En montagne, la météo change vite : regarde-la la veille et le matin.</p>`;
 }

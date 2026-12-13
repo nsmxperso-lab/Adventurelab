@@ -4,7 +4,7 @@ import { place } from './zones.js';
 import { nombre } from './geo.js';
 import { toast, confirmer, donnerFichier, lireFichier } from './ui.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const EXCLUS = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours';
 
 export async function renduReglages(el) {
@@ -24,10 +24,21 @@ export async function renduReglages(el) {
     <p>${persistant ? 'iOS a accepté de garder tes données.' : 'Tes données peuvent être effacées par iOS si le téléphone manque de place.'}</p>
     <div class="rang">${persistant ? '' : '<button class="btn" id="r-persist">Demander à garder mes données</button>'}<button class="btn" id="r-cache">Vider les cartes vues en ligne</button></div>
     <p class="petit">« Vider » ne touche pas aux zones téléchargées.</p></div></details>
+  <details class="section"><summary>Affichage</summary><div class="corps">
+    <label for="r-barre">Barre d’onglets en bas</label>
+    <select id="r-barre"><option value="auto">Réglage automatique</option><option value="forcer">Toujours la coller en bas</option><option value="non">Ne pas la corriger</option></select>
+    <p class="petit">Sur certains iPhone, iOS laisse un vide sous la barre quand l’appli est lancée depuis l’écran d’accueil. Si la barre n’est pas collée en bas, choisis « Toujours la coller en bas ». Si elle est coupée, choisis « Ne pas la corriger ».</p></div></details>
   <details class="section"><summary>À propos</summary><div class="corps">
     <p>Aventure ${VERSION}. Cartes : © IGN, Géoplateforme (Licence Ouverte). Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties. Météo : Open-Meteo.com (CC BY 4.0). Carte affichée avec Leaflet.</p>
     <p class="petit">Cette appli aide, mais ne remplace ni une carte papier, ni une boussole, ni le bon sens. En cas de doute, fais demi-tour.</p></div></details>`;
 
+  const barre = el.querySelector('#r-barre');
+  try { barre.value = localStorage.getItem('barre-bas') || 'auto'; } catch (e) {}
+  barre.onchange = () => {
+    try { localStorage.setItem('barre-bas', barre.value); } catch (e) {}
+    window.dispatchEvent(new Event('reglage-barre'));
+    toast('C’est noté');
+  };
   el.querySelector('#r-export').onclick = async () => {
     const d = await tout();
     for (const k of Object.keys(d)) if (EXCLUS(k)) delete d[k];

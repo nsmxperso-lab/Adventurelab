@@ -6,6 +6,7 @@ import { initGuide } from './guide.js';
 import { initSOS, montrerSOS } from './sos.js';
 import { $, $$, toast, fermerFeuille } from './ui.js';
 import { horsService } from './db.js';
+import { correctionBas } from './geo.js';
 
 const VUES = ['carte', 'sortie', 'matos', 'guide', 'sos'];
 const fait = {};
@@ -27,6 +28,32 @@ $$('#onglets button').forEach(b => b.onclick = () => {
   if (location.hash === '#' + v) montrer(v); else location.hash = '#' + v;
 });
 window.addEventListener('hashchange', () => montrer(location.hash.slice(1)));
+
+// Barre d'onglets bien collée en bas de l'écran, même avec le bug d'iOS
+// (appli lancée depuis l'écran d'accueil : la zone d'affichage s'arrête parfois trop haut).
+const sonde = document.createElement('div');
+sonde.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
+document.body.appendChild(sonde);
+function corrigerBas() {
+  const actif = document.activeElement;
+  if (actif && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName)) return; // clavier ouvert : on ne touche à rien
+  const standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  const type = (screen.orientation && screen.orientation.type) || '';
+  const paysage = type.startsWith('landscape') || Math.abs(window.orientation || 0) === 90;
+  const hauteurEcran = paysage ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+  const hFixe = sonde.getBoundingClientRect().height;
+  const hauteurFenetre = hFixe > 0 ? Math.min(window.innerHeight, hFixe) : window.innerHeight;
+  const margeHaut = parseFloat(getComputedStyle(sonde).paddingTop) || 0;
+  let mode = 'auto';
+  try { mode = localStorage.getItem('barre-bas') || 'auto'; } catch (e) {}
+  const c = correctionBas({ standalone, hauteurEcran, hauteurFenetre, margeHaut, mode });
+  document.documentElement.style.setProperty('--corr', c + 'px');
+}
+['resize', 'orientationchange', 'pageshow'].forEach(e => window.addEventListener(e, () => setTimeout(corrigerBas, 120)));
+window.addEventListener('reglage-barre', corrigerBas);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(corrigerBas, 120); });
+document.addEventListener('focusout', () => setTimeout(corrigerBas, 400));
+corrigerBas(); setTimeout(corrigerBas, 600);
 
 async function demarrer() {
   try { await initCarte(); } catch (e) { console.error(e); toast('Erreur au chargement de la carte'); }

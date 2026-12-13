@@ -1,5 +1,5 @@
 // Service worker : garde l'appli et les cartes disponibles sans réseau.
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const APP = 'app-' + VERSION;
 const NAV = 'navigation';   // tuiles vues en naviguant (plafonné)
 const ZONES = 'zones';      // tuiles des zones téléchargées (géré par l'appli)
@@ -13,11 +13,13 @@ const FICHIERS = [
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-512.png',
   'js/app.js', 'js/db.js', 'js/geo.js', 'js/ui.js', 'js/carte.js', 'js/horsligne.js', 'js/zones.js', 'js/gpx.js', 'js/sortie.js',
   'js/meteo.js', 'js/matos.js', 'js/sos.js', 'js/guide.js', 'js/outils.js', 'js/reglages.js',
-  'data/guide.js', 'data/listes.js'
+  'data/guide.js', 'data/listes.js',
+  'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'img/topo.svg'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
+  // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur
+  e.waitUntil(caches.open(APP).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

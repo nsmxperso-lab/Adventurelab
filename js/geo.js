@@ -86,3 +86,13 @@ export function ressenti(t, v) {
 
 // Température à une autre altitude (atmosphère standard : -0,65 °C / 100 m)
 export const tempAltitude = (t, z1, z2) => t - 0.0065 * (z2 - z1);
+
+// Correction du bug iOS (appli sur l'écran d'accueil, barre d'état translucide) :
+// la zone d'affichage s'arrête trop haut, d'une hauteur égale à la barre d'état.
+// Renvoie de combien descendre les éléments collés en bas (0 si tout va bien).
+export function correctionBas({ standalone, hauteurEcran, hauteurFenetre, margeHaut, mode = 'auto' }) {
+  if (mode === 'non' || !standalone || !(margeHaut > 0)) return 0;
+  if (mode === 'forcer') return margeHaut;
+  const d = hauteurEcran - hauteurFenetre;
+  return d > 2 && d <= margeHaut + 2 ? Math.min(d, margeHaut) : 0;
+}
