@@ -4,7 +4,7 @@ import { distance, cap, cardinal, fmtDist, fmtDec, fmtDuree, nombre } from './ge
 import { gabarit, COUCHES, chargerPois } from './zones.js';
 import { lireGPX, stats, plusProche, denivRestant, versGPX, profilSVG } from './gpx.js';
 import { $, esc, toast, ouvrirFeuille, fermerFeuille, confirmer, donnerFichier, lireFichier } from './ui.js';
-import { ouvrirZones } from './horsligne.js';
+import { ouvrirZones, ouvrirZoneTraces } from './horsligne.js';
 
 const COULEURS = ['#d6127e', '#7b1fa2', '#1f6fb2', '#e65100', '#2e7d32', '#c62828'];
 const ATTR_IGN = '© <a href="https://www.ign.fr" target="_blank" rel="noopener">IGN</a>';
@@ -323,7 +323,7 @@ export async function importerGPX() {
       const { traces: ts, points } = lireGPX(await f.text());
       for (const t of ts) {
         const st = stats(t.points);
-        const meta = { id: id(), nom: t.nom || f.name.replace(/\.gpx$/i, ''), couleur: COULEURS[traces.length % COULEURS.length], visible: true, dist: st.dist, dPlus: st.dPlus, dMoins: st.dMoins, n: t.points.length, source: 'import', date: Date.now() };
+        const meta = { id: id(), nom: t.nom || f.name.replace(/\.gpx$/i, ''), couleur: COULEURS[traces.length % COULEURS.length], visible: true, dist: st.dist, dPlus: st.dPlus, dMoins: st.dMoins, n: t.points.length, source: 'import', fichier: f.name, date: Date.now() };
         await ecrire('trace:' + meta.id, t.points);
         traces.push(meta); nT++;
       }
@@ -375,9 +375,11 @@ async function detailTrace(t, zone) {
     <div class="chiffres"><div><b>${fmtDist(st.dist)}</b><span>distance</span></div><div><b>+${nombre(st.dPlus)} m</b><span>montée</span></div><div><b>−${nombre(st.dMoins)} m</b><span>descente</span></div>${st.max != null ? `<div><b>${nombre(st.max)} m</b><span>point haut</span></div>` : ''}</div>
     ${profilSVG(pts, st, ici)}
     <div class="rang"><button class="btn plein" data-a="suivre">Suivre cette trace</button><button class="btn" data-a="zoom">Voir sur la carte</button></div>
+    <div class="rang"><button class="btn large" data-a="hl">Télécharger la carte autour</button></div>
     <div class="rang"><button class="btn" data-a="nom">Renommer</button><button class="btn" data-a="exp">Exporter</button><button class="btn danger" data-a="suppr">Supprimer</button></div></div>`;
   zone.querySelector('[data-a=suivre]').onclick = () => { suivi = { id: t.id, nom: t.nom, points: pts, st }; t.visible = true; ecrire('traces', traces); dessinerTraces(); if (idWatch === null) demarrerGPS(false); fermerFeuille(); zoomTrace(t.id); majInfos(); toast('Suivi activé'); };
   zone.querySelector('[data-a=zoom]').onclick = () => { fermerFeuille(); zoomTrace(t.id); };
+  zone.querySelector('[data-a=hl]').onclick = () => ouvrirZoneTraces(carte, [t]);
   zone.querySelector('[data-a=exp]').onclick = () => donnerFichier(`${t.nom}.gpx`, versGPX([{ nom: t.nom, points: pts }]), 'application/gpx+xml');
   zone.querySelector('[data-a=nom]').onclick = () => {
     const c2 = ouvrirFeuille('Renommer', `<input id="r-nom" value="${esc(t.nom)}"><div class="rang"><button class="btn plein large" id="r-ok">Valider</button></div>`);

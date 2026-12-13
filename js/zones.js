@@ -1,5 +1,5 @@
 // Zones hors ligne : téléchargement des tuiles IGN et des cabanes / points d'eau (refuges.info).
-import { lon2x, lat2y } from './geo.js';
+import { lon2x, lat2y, distance } from './geo.js';
 import { lire, ecrire, effacer, id } from './db.js';
 
 export const COUCHES = {
@@ -34,6 +34,70 @@ export function estimation(b, minZ, maxZ, couches) {
   return { n: liste.length, mo: ko / 1024 };
 }
 
+// Emprise (rectangle) d'une ou plusieurs listes de points [lat, lon, …], élargie de margeM mètres.
+export function emprise(listes, margeM = 0) {
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const pts of listes) for (const p of pts) { s = Math.min(s, p[0]); n = Math.max(n, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); }
+  const dLat = margeM / 111320, dLon = margeM / (111320 * Math.cos((s + n) / 2 * Math.PI / 180));
+  return { s: s - dLat, n: n + dLat, w: w - dLon, e: e + dLon };
+}
+
+// Tuiles d'un couloir de margeM mètres de chaque côté des traces.
+// Jusqu'au zoom 13 on prend tout le rectangle (vue d'ensemble), au-delà seulement le couloir.
+export function tuilesCouloir(listes, margeM, minZ, maxZ, couches) {
+  const b = emprise(listes, margeM);
+  const echant = [];
+  const pas = Math.min(150, margeM / 2);
+  for (const pts of listes) {
+    for (let i = 0; i < pts.length; i++) {
+      echant.push(pts[i]);
+      if (i) {
+        const d = distance(pts[i - 1], pts[i]), k = Math.floor(d / pas);
+        for (let j = 1; j < k; j++) echant.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * j / k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * j / k]);
+      }
+    }
+  }
+  const liste = [], parCouche = {};
+  for (const k of couches) {
+    const c = COUCHES[k]; parCouche[k] = 0;
+    for (let z = Math.max(minZ, c.min); z <= Math.min(maxZ, c.max); z++) {
+      const vues = new Set();
+      const ajouter = (x, y) => { const cle = x + '/' + y; if (!vues.has(cle)) { vues.add(cle); liste.push(urlTuile(k, z, x, y)); parCouche[k]++; } };
+      if (z <= 13) {
+        const x0 = Math.floor(lon2x(b.w, z)), x1 = Math.floor(lon2x(b.e, z)), y0 = Math.floor(lat2y(b.n, z)), y1 = Math.floor(lat2y(b.s, z));
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) ajouter(x, y);
+        continue;
+      }
+      for (const p of echant) {
+        const tuileM = 40075016.686 * Math.cos(p[0] * Math.PI / 180) / 2 ** z;
+        const r = margeM / tuileM, x = lon2x(p[1], z), y = lat2y(p[0], z);
+        for (let xi = Math.floor(x - r); xi <= Math.floor(x + r); xi++) for (let yi = Math.floor(y - r); yi <= Math.floor(y + r); yi++) ajouter(xi, yi);
+      }
+    }
+  }
+  let ko = 0;
+  for (const k in parCouche) ko += parCouche[k] * COUCHES[k].ko;
+  return { liste, parCouche, b, n: liste.length, mo: ko / 1024 };
+}
+
+// Quelles traces ont leur carte hors ligne ? Une trace est couverte par une zone faite pour elle,
+// ou par une zone rectangulaire qui contient tous ses points.
+export async function couvertureTraces(ids) {
+  const zones = (await lire('zones', [])).filter(z => z.maxZ >= 15);
+  const res = [];
+  for (const idt of ids) {
+    const pourElle = zones.filter(z => z.traces && z.traces.includes(idt));
+    let zone = pourElle.find(z => !z.erreurs) || pourElle[pourElle.length - 1];
+    if (!zone) {
+      const pts = await lire('trace:' + idt, []);
+      const pas = Math.max(1, Math.floor(pts.length / 200));
+      zone = pts.length ? zones.find(z => !z.traces && pts.every((p, i) => i % pas || (p[0] >= z.b.s && p[0] <= z.b.n && p[1] >= z.b.w && p[1] <= z.b.e))) : null;
+    }
+    res.push({ id: idt, zone: zone || null });
+  }
+  return res;
+}
+
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 // fetch avec délai maximum : une requête bloquée ne doit pas figer le téléchargement
@@ -43,8 +107,8 @@ export async function fetchDelai(url, ms = 20000, opts = {}) {
   try { return await fetch(url, { ...opts, signal: ac.signal }); } finally { clearTimeout(t); }
 }
 
-export async function telechargerZone({ nom, b, minZ, maxZ, couches }, progres, arret) {
-  const { liste } = tuilesZone(b, minZ, maxZ, couches);
+export async function telechargerZone({ nom, b, minZ, maxZ, couches, liste: fournie, traces, marge }, progres, arret) {
+  const liste = fournie || tuilesZone(b, minZ, maxZ, couches).liste;
   const cache = await caches.open('zones');
   const file = liste.slice();
   let fait = 0, vides = 0, erreurs = 0, octets = 0;
@@ -80,6 +144,7 @@ export async function telechargerZone({ nom, b, minZ, maxZ, couches }, progres, 
   let pois = 0;
   try { pois = await chargerPois(b); } catch (e) { pois = -1; }
   const zone = { id: id(), nom, b, minZ, maxZ, couches, n: liste.length, vides, erreurs, mo: octets / 1048576, pois, date: Date.now() };
+  if (traces) { zone.traces = traces; zone.marge = marge; }
   await ecrire('zone-tuiles:' + zone.id, liste);
   const zones = await lire('zones', []);
   zones.push(zone);

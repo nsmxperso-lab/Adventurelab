@@ -4,7 +4,7 @@ import { place } from './zones.js';
 import { nombre } from './geo.js';
 import { toast, confirmer, donnerFichier, lireFichier } from './ui.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 const EXCLUS = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours';
 
 export async function renduReglages(el) {

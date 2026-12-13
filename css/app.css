@@ -179,3 +179,53 @@ table.horaire th{font-size:12px;font-weight:600;color:var(--doux);text-align:lef
 table.horaire th span{display:block;font-weight:500}
 table.horaire td{padding:7px 6px;border-top:1px solid var(--trait)}
 table.horaire tr.jour td{border-top:0;padding:12px 6px 4px;font:600 16px/1.2 var(--titre);letter-spacing:.3px;text-transform:capitalize}
+
+/* Pastille lumière / demi-tour sur la carte */
+.ciel{position:absolute;left:10px;top:calc(var(--haut) + 10px);z-index:500;max-width:calc(100% - 90px);display:flex;flex-direction:column;gap:4px;align-items:flex-start;
+  padding:8px 12px;border:0;border-radius:14px;background:rgba(11,20,24,.9);color:#eef2f3;box-shadow:0 2px 10px rgba(0,0,0,.28);text-align:left;font-size:13px;line-height:1.25;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ciel[hidden]{display:none}
+.ciel-ligne{display:flex;align-items:center;gap:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ciel-ligne svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.ciel-ligne b{font-weight:650}
+.ciel-ligne span{color:#a7b4b9}
+.ciel-ligne.bientot{color:#ffb27a}.ciel-ligne.bientot span{color:#ffb27a}
+.ciel-ligne.depasse{color:#ff7d73}.ciel-ligne.depasse span{color:#ff7d73}
+.ciel-ligne.nuit{color:#b9c4c9}
+
+/* Check-list « Prêt à partir ? » */
+.pret-tete{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.pret-tete h2{margin:0}
+.pret-compte{font:700 20px/1 var(--titre);padding:5px 11px;border-radius:20px;background:var(--bloc2);color:var(--doux);font-variant-numeric:tabular-nums}
+.pret-compte.fini{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.pret{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--trait)}
+.pret .grow b{font-weight:650}
+.pret .btn{min-height:40px;padding:0 13px;flex:none}
+.pret-etat{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--trait);background:transparent;padding:0;display:flex;align-items:center;justify-content:center;color:transparent}
+.pret:not(.auto) .pret-etat{border-color:var(--doux)}
+.pret-etat svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pret.ok .pret-etat{background:var(--ok);border-color:var(--ok);color:#fff}
+.pret.ok .grow b{color:var(--doux)}
+.pret-plus{padding:0 0 12px 42px}
+.pret-plus label{margin-top:12px}
+.pret-fin{margin:10px 0 0;font-weight:650;color:var(--ok)}
+.captures{display:flex;gap:10px;overflow-x:auto;margin-top:12px;padding-bottom:2px}
+.captures figure{margin:0;flex:none;width:122px}
+.captures img{display:block;width:122px;height:150px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--trait);background:#fff}
+.captures figcaption{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--doux);margin-top:2px}
+.captures figcaption{white-space:nowrap}
+.captures figcaption .icone-btn{width:28px;height:28px;font-size:18px;flex:none}
+.facultatif{font-weight:500;color:var(--doux);opacity:.8;margin-left:4px}
+.facultatif::before{content:"· "}
+.choix-trace{font-size:15px;font-weight:500;color:var(--encre);margin:0;cursor:pointer}
+.choix-trace .nom{font-weight:600}
+.duree{font:700 20px/1 var(--titre);font-variant-numeric:tabular-nums}
+
+/* Visionneuse d'image */
+#visionneuse{position:fixed;top:0;left:0;right:0;bottom:calc(0px - var(--corr));z-index:3500;background:#000;display:flex;flex-direction:column}
+#visionneuse .defile-img{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+#visionneuse img{display:block;width:100%;height:auto}
+#visionneuse.zoom img{width:250%;max-width:none}
+#visionneuse .barre-img{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px calc(10px + var(--bas));background:#0b1418;color:#cfd8db;font-size:14px}
+#visionneuse .fermer{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:40px;height:40px;font-size:22px;line-height:1;flex:none}
+.chiffres.deux{grid-template-columns:1fr 1fr}

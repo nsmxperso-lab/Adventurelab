@@ -79,3 +79,33 @@ export function lireFichier(accept, multiple = false) {
     i.click();
   });
 }
+
+// Image choisie par l'utilisateur -> texte data:… (JPEG, largeur max 1200 px) pour la garder hors ligne.
+export async function imageEnDataURL(fichier) {
+  try {
+    const url = URL.createObjectURL(fichier);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 1200 / img.naturalWidth, 4000 / img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    return c.toDataURL('image/jpeg', 0.85);
+  } catch (e) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(fichier); });
+  }
+}
+
+// Visionneuse plein écran : toucher l'image pour zoomer, la croix pour fermer.
+export function ouvrirImage(src, legende = '') {
+  const v = document.createElement('div');
+  v.id = 'visionneuse';
+  v.innerHTML = `<div class="defile-img"><img alt="${esc(legende)}"></div><div class="barre-img"><span>${esc(legende)}</span><button class="fermer" aria-label="Fermer">×</button></div>`;
+  const img = v.querySelector('img');
+  img.src = src;
+  img.onclick = () => v.classList.toggle('zoom');
+  v.querySelector('.fermer').onclick = () => v.remove();
+  document.body.appendChild(v);
+}

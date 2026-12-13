@@ -1,6 +1,7 @@
 // Démarrage de l'appli : onglets, service worker, modules.
 import { initCarte, rafraichir } from './carte.js';
 import { initSortie } from './sortie.js';
+import { initCiel } from './ciel.js';
 import { initMatos, rafraichirMatos } from './matos.js';
 import { initGuide } from './guide.js';
 import { initSOS, montrerSOS } from './sos.js';
@@ -58,6 +59,7 @@ corrigerBas(); setTimeout(corrigerBas, 600);
 async function demarrer() {
   try { await initCarte(); } catch (e) { console.error(e); toast('Erreur au chargement de la carte'); }
   await initSortie($('#sortie'));
+  try { initCiel(); } catch (e) { console.error(e); }
   const v = location.hash.slice(1);
   if (v && v !== 'carte') montrer(v);
   if (horsService()) toast('Stockage indisponible (navigation privée ?) : rien ne sera gardé', 5000);

@@ -96,3 +96,47 @@ export function correctionBas({ standalone, hauteurEcran, hauteurFenetre, margeH
   const d = hauteurEcran - hauteurFenetre;
   return d > 2 && d <= margeHaut + 2 ? Math.min(d, margeHaut) : 0;
 }
+
+// BERA (bulletin avalanche de Météo-France) : il existe pour les Alpes, les Pyrénées et la Corse,
+// de début novembre à début juin. Renvoie la région de la page Météo-France, ou null.
+export function regionBERA(lat, lon) {
+  if (lat == null || lon == null) return null;
+  if (lat > 42.3 && lon > -1.9 && lon < 2.8) { // Pyrénées : du Pays basque au Vallespir, sans les plaines
+    const limite = lon < 0.5 ? 43.15 : lon < 1.8 ? 42.95 : 42.85;
+    if (lat < limite) return 'pyrenees';
+  }
+  if (lat > 41.3 && lat < 43.1 && lon > 8.5 && lon < 9.7) return 'corse';
+  if (lat > 43.95 && lat < 46.5 && lon > 5.15 && lon < 7.8) {
+    if (lat > 45.9 && lon < 6.25) return null; // Jura, Bugey, Salève : pas de bulletin
+    return lat >= 44.95 || (lat >= 44.75 && lon < 5.9) ? 'alpes-du-nord' : 'alpes-du-sud';
+  }
+  return null;
+}
+export function saisonBERA(d) {
+  if (!d) return false;
+  const m = d.getMonth() + 1;
+  return m >= 11 || m <= 5 || (m === 6 && d.getDate() <= 15);
+}
+export const lienBERA = region => `https://meteofrance.com/meteo-montagne/${region}/risques-avalanche`;
+
+// Où en est la journée : temps avant le coucher du soleil, et avant l'heure de demi-tour.
+// so / soDemain = soleil() du jour et du lendemain ; demiTour = Date ou null.
+export function etatJour(maintenant, so, soDemain, demiTour) {
+  const t = maintenant.getTime();
+  const dans = d => fmtDuree(Math.max(1, (d.getTime() - t) / 60000));
+  let jour = null;
+  if (so && so.coucher) {
+    if (so.lever && t < so.lever.getTime()) jour = { titre: `Lever ${fmtHeure(so.lever)}`, detail: dans(so.lever), niveau: 'nuit' };
+    else if (t < so.coucher.getTime()) jour = { titre: `Coucher ${fmtHeure(so.coucher)}`, detail: dans(so.coucher), niveau: so.coucher.getTime() - t < 3600e3 ? 'bientot' : 'ok' };
+    else if (so.nuit && t < so.nuit.getTime()) jour = { titre: `Nuit noire ${fmtHeure(so.nuit)}`, detail: dans(so.nuit), niveau: 'bientot' };
+    else jour = { titre: 'Nuit', detail: soDemain && soDemain.lever ? `lever ${fmtHeure(soDemain.lever)}` : '', niveau: 'nuit' };
+  }
+  let dt = null;
+  if (demiTour && !isNaN(demiTour) && demiTour.toDateString() === maintenant.toDateString()) {
+    const reste = demiTour.getTime() - t;
+    dt = reste > 0
+      ? { titre: `Demi-tour ${fmtHeure(demiTour)}`, detail: dans(demiTour), niveau: reste <= 30 * 60000 ? 'bientot' : 'ok' }
+      : { titre: `Demi-tour ${fmtHeure(demiTour)}`, detail: `dépassé de ${fmtDuree(Math.max(1, -reste / 60000))}`, niveau: 'depasse' };
+  }
+  return { jour, demiTour: dt };
+}

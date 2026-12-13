@@ -12,9 +12,9 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 
 ## Avant chaque sortie
 
-- Onglet Carte, bouton flèche : télécharge la zone, en Wi-Fi.
-- Bouton traces : importe le fichier GPX de l'itinéraire.
-- Onglet Sortie : remplis la fiche, mets à jour la météo et envoie le message à quelqu'un qui ne vient pas.
+- Onglet Carte, bouton traces : importe le fichier GPX de l'itinéraire.
+- Onglet Sortie : coche les traces de la sortie, puis suis la liste « Prêt à partir ? » : carte hors ligne autour des traces (en Wi-Fi), météo, bulletin avalanche en hiver, sac, quelqu'un prévenu, batterie.
+- Une heure de demi-tour mise dans la sortie s'affiche sur la carte le jour venu, avec le temps avant la nuit.
 - Mets le téléphone en mode avion et vérifie que la carte s'affiche.
 
 ## Limites
@@ -29,3 +29,4 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 - Cabanes et points d'eau : [refuges.info](https://www.refuges.info) (CC BY-SA)
 - Météo : [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)
 - Affichage de la carte : [Leaflet](https://leafletjs.com) (BSD 2)
+- Titres : Barlow Condensed (SIL Open Font License)
