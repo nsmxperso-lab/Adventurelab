@@ -4,7 +4,7 @@ import { place } from './zones.js';
 import { nombre } from './geo.js';
 import { toast, confirmer, donnerFichier, lireFichier } from './ui.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 const EXCLUS = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours';
 
 export async function renduReglages(el) {
@@ -29,7 +29,7 @@ export async function renduReglages(el) {
     <select id="r-barre"><option value="auto">Réglage automatique</option><option value="forcer">Toujours la coller en bas</option><option value="non">Ne pas la corriger</option></select>
     <p class="petit">Sur certains iPhone, iOS laisse un vide sous la barre quand l’appli est lancée depuis l’écran d’accueil. Si la barre n’est pas collée en bas, choisis « Toujours la coller en bas ». Si elle est coupée, choisis « Ne pas la corriger ».</p></div></details>
   <details class="section"><summary>À propos</summary><div class="corps">
-    <p>Aventure ${VERSION}. Cartes : © IGN, Géoplateforme (Licence Ouverte). Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties. Météo : Open-Meteo.com (CC BY 4.0). Carte affichée avec Leaflet.</p>
+    <p>Aventure ${VERSION}. Cartes : © IGN, Géoplateforme (Licence Ouverte) en France, © swisstopo en Suisse. Avalanches en Suisse : WSL Institut pour l’étude de la neige et des avalanches SLF, <a href="https://www.slf.ch" target="_blank" rel="noopener">www.slf.ch</a> (CC BY 4.0). Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties. Météo : Open-Meteo.com (CC BY 4.0). Carte affichée avec Leaflet.</p>
     <p class="petit">Cette appli aide, mais ne remplace ni une carte papier, ni une boussole, ni le bon sens. En cas de doute, fais demi-tour.</p></div></details>`;
 
   const barre = el.querySelector('#r-barre');

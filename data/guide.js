@@ -73,6 +73,16 @@ export const SECTIONS = [
     <div class="alerte">Sans détecteur de victimes (DVA), pelle et sonde, et sans savoir s’en servir : reste loin des pentes de plus de 30° et de ce qu’il y a en dessous.</div>`
   },
   {
+    id: 'glace', titre: 'Glace et neige dure',
+    html: `<p>Un redoux, puis du gel : la neige devient dure comme du béton, même en moyenne montagne. Une glissade y prend vite de la vitesse, et c’est elle qui tue.</p>
+    <ul><li><b>Le test</b> : tape du talon dans la neige. Si ça ne marque pas, elle est trop dure pour monter en pente sans vrais crampons.</li>
+    <li><b>La question avant chaque pente</b> : si je glisse ici, est-ce que je m’arrête tout seul ? Si la réponse est non, demi-tour.</li>
+    <li><b>Petits crampons à chaînettes</b> : bien sur un chemin ou une plaque de glace à plat. Sur une pente de neige dure, les secours en montagne les déconseillent, parce qu’ils rassurent à tort. Là, il faut des crampons d’alpinisme et un piolet, et savoir s’en servir.</li>
+    <li>Descendre est plus dur que monter : ne passe pas un endroit que tu ne saurais pas redescendre.</li>
+    <li>La neige fraîche cache la glace. Méfie-toi surtout des creux à l’ombre et des endroits balayés par le vent.</li></ul>
+    <div class="alerte"><b>Sur une crête</b>, le vent fabrique des corniches : de la neige qui dépasse dans le vide. On ne les voit pas d’en haut. Reste à plusieurs mètres du bord, du côté d’où vient le vent.</div>`
+  },
+  {
     id: 'orage', titre: 'Orage en montagne',
     html: `<ul><li>En été, les orages arrivent souvent l’après-midi : pars tôt et surveille les gros nuages qui montent.</li>
     <li>Compte les secondes entre l’éclair et le tonnerre, divise par 3 : c’est la distance en km. Moins de 30 secondes, tu es en danger.</li>

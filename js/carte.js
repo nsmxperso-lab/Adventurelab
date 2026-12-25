@@ -1,13 +1,17 @@
-// Carte : fonds IGN, position GPS, boussole, traces, points, mesure, enregistrement.
+// Carte : fonds IGN et swisstopo, position GPS, boussole, traces, points, mesure, enregistrement.
 import { lire, ecrire, effacer, id } from './db.js';
 import { distance, cap, cardinal, fmtDist, fmtDec, fmtDuree, nombre } from './geo.js';
-import { gabarit, COUCHES, chargerPois } from './zones.js';
+import { urlTuile, chargerPois } from './zones.js';
+import { aUneCarte } from './pays.js';
 import { lireGPX, stats, plusProche, denivRestant, versGPX, profilSVG } from './gpx.js';
 import { $, esc, toast, ouvrirFeuille, fermerFeuille, confirmer, donnerFichier, lireFichier } from './ui.js';
 import { ouvrirZones, ouvrirZoneTraces } from './horsligne.js';
 
-const COULEURS = ['#d6127e', '#7b1fa2', '#1f6fb2', '#e65100', '#2e7d32', '#c62828'];
-const ATTR_IGN = '© <a href="https://www.ign.fr" target="_blank" rel="noopener">IGN</a>';
+const COULEURS = ['#d6127e', '#9438c9', '#1f6fb2', '#e65100', '#2e7d32', '#c62828'];
+const ATTR = '© <a href="https://www.ign.fr" target="_blank" rel="noopener">IGN</a>, <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>';
+const VIDE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+// Une tuile qui manque se voit : des hachures, pas un fond vide qu'on pourrait prendre pour un terrain plat.
+const MANQUE = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><pattern id="h" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V14" stroke="#c9c5b4" stroke-width="5"/></pattern></defs><rect width="256" height="256" fill="#e9e8de"/><rect width="256" height="256" fill="url(#h)"/><rect x="58" y="112" width="140" height="32" rx="16" fill="#e9e8de"/><text x="128" y="133" text-anchor="middle" font-family="-apple-system,Arial,sans-serif" font-size="15" font-weight="600" fill="#5c6a70">Pas de carte ici</text></svg>`);
 const TYPES_POINT = { source: 'Source / eau', abri: 'Abri', bivouac: 'Bivouac', voiture: 'Voiture / départ', vue: 'Point de vue', autre: 'Autre' };
 
 let carte, fonds = {}, pentes, gPois, gTraces, gPoints, gMesure, gEnreg;
@@ -25,16 +29,22 @@ const ecouteursPos = new Set();
 
 export const surPosition = f => ecouteursPos.add(f);
 
+// Fond de carte qui prend tout seul la bonne source (IGN ou swisstopo).
+function creerFond(cle, options) {
+  const Fond = L.TileLayer.extend({ getTileUrl(c) { return urlTuile(cle, c.z, c.x, c.y); } });
+  return new Fond('', options);
+}
+
 export async function initCarte() {
   etat = Object.assign(etat, await lire('carte-etat', {}));
   const vue = await lire('vue', { c: [45.0, 5.52], z: 12 });
   carte = L.map('carte', { zoomControl: false, attributionControl: true, maxZoom: 18, minZoom: 5, worldCopyJump: false })
     .setView(vue.c, vue.z);
   carte.attributionControl.setPrefix(false);
-  const opt = { maxNativeZoom: 16, maxZoom: 18, crossOrigin: true, attribution: ATTR_IGN, errorTileUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' };
-  fonds.plan = L.tileLayer(gabarit('plan'), opt);
-  fonds.photos = L.tileLayer(gabarit('photos'), opt);
-  pentes = L.tileLayer(gabarit('pentes'), { ...opt, opacity: 0.45, attribution: '' });
+  const opt = { maxNativeZoom: 16, maxZoom: 18, crossOrigin: true, attribution: ATTR, errorTileUrl: MANQUE };
+  fonds.plan = creerFond('plan', opt);
+  fonds.photos = creerFond('photos', opt);
+  pentes = creerFond('pentes', { ...opt, opacity: 0.45, attribution: '', errorTileUrl: VIDE });
   gPois = L.layerGroup(); gTraces = L.layerGroup(); gPoints = L.layerGroup(); gMesure = L.layerGroup(); gEnreg = L.layerGroup().addTo(carte);
   gPois.getAttribution = () => 'Cabanes © <a href="https://www.refuges.info" target="_blank" rel="noopener">refuges.info</a>';
   appliquerCouches();
@@ -44,6 +54,7 @@ export async function initCarte() {
     initCarte.t = setTimeout(() => {
       ecrire('vue', { c: [carte.getCenter().lat, carte.getCenter().lng], z: carte.getZoom() });
       poisEnLigne();
+      majInfos();
     }, 900);
   });
   carte.on('dragstart', () => { if (suivre) { suivre = false; $('#b-pos').classList.remove('on'); } });
@@ -70,7 +81,14 @@ export async function initCarte() {
   majInfos();
 }
 
-export function rafraichir() { if (carte) setTimeout(() => carte.invalidateSize(), 50); }
+let zoomAttente = null; // trace à montrer dès que la carte sera visible
+export function rafraichir() {
+  if (!carte) return;
+  setTimeout(() => {
+    carte.invalidateSize();
+    if (zoomAttente) { zoomTrace(zoomAttente); zoomAttente = null; }
+  }, 50);
+}
 export function centre() { const c = carte.getCenter(); return { lat: c.lat, lon: c.lng }; }
 export function carteLeaflet() { return carte; }
 
@@ -192,15 +210,16 @@ function ouvrirCouches() {
   const c = ouvrirFeuille('Fonds et couches', `
     <label>Fond de carte</label>
     <div class="rang">
-      <button class="btn ${etat.fond === 'plan' ? 'plein' : ''}" data-fond="plan">Plan IGN</button>
+      <button class="btn ${etat.fond === 'plan' ? 'plein' : ''}" data-fond="plan">Plan</button>
       <button class="btn ${etat.fond === 'photos' ? 'plein' : ''}" data-fond="photos">Photos aériennes</button>
     </div>
+    <p class="petit">Carte IGN en France, carte officielle suisse (swisstopo) en Suisse. L’appli choisit toute seule.</p>
     <ul class="liste" style="margin-top:12px">
       ${[['pentes', 'Pentes (risque d’avalanche)'], ['pois', 'Cabanes, refuges et points d’eau'], ['traces', 'Mes traces'], ['points', 'Mes points']].map(([k, n]) =>
     `<li><label class="check" style="border:0;margin:0;padding:0;font-size:16px;color:var(--encre)"><input type="checkbox" data-c="${k}" ${etat[k] ? 'checked' : ''}><span class="nom">${n}</span></label></li>`).join('')}
     </ul>
     <div class="note"><b>Pentes :</b> jaune 30–35°, orange 35–40°, rouge 40–45°, violet au-delà. Les avalanches partent surtout des pentes de plus de 30°, et peuvent descendre bien plus bas.</div>
-    <p class="petit">Cartes © IGN (Géoplateforme). Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties.</p>`);
+    <p class="petit">Cartes © IGN (Géoplateforme) et © swisstopo. Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties.</p>`);
   c.querySelectorAll('[data-fond]').forEach(b => b.onclick = () => { etat.fond = b.dataset.fond; appliquerCouches(); c.querySelectorAll('[data-fond]').forEach(x => x.classList.toggle('plein', x === b)); });
   c.querySelectorAll('[data-c]').forEach(i => i.onchange = () => { etat[i.dataset.c] = i.checked; appliquerCouches(); if (i.dataset.c === 'pois' && i.checked) poisEnLigne(true); });
 }
@@ -341,6 +360,30 @@ export async function importerGPX() {
   return nT;
 }
 
+// Traces et points d'une sortie prête : ajoutés une seule fois, retrouvés les fois suivantes.
+export async function ajouterTracesPretes(m) {
+  const ids = [];
+  for (const [i, t] of m.traces.entries()) {
+    const cle = `${m.id}/${i}`;
+    let meta = traces.find(x => x.prete === cle);
+    if (!meta) {
+      const st = stats(t.points);
+      meta = { id: id(), nom: t.nom, couleur: COULEURS[traces.length % COULEURS.length], dist: st.dist, dPlus: st.dPlus, dMoins: st.dMoins, n: t.points.length, source: 'prete', prete: cle, ar: !!t.ar, date: Date.now() };
+      await ecrire('trace:' + meta.id, t.points);
+      traces.push(meta);
+    }
+    meta.visible = true;
+    ids.push(meta.id);
+  }
+  await ecrire('traces', traces);
+  const neufs = m.points.filter(p => !pointsPerso.some(q => q.nom === p.nom && Math.abs(q.lat - p.lat) < 1e-4));
+  if (neufs.length) await ajouterPointsImportes(neufs);
+  await dessinerTraces();
+  etat.traces = true; etat.points = true; appliquerCouches();
+  zoomAttente = ids[0] || null;
+  return ids;
+}
+
 async function zoomTrace(idt) {
   const pts = await lire('trace:' + idt, []);
   if (pts.length) carte.fitBounds(L.latLngBounds(pts.map(p => [p[0], p[1]])), { padding: [30, 30] });
@@ -359,7 +402,7 @@ function ouvrirTraces() {
   for (const t of traces) {
     const li = document.createElement('li');
     li.innerHTML = `<input type="checkbox" ${t.visible ? 'checked' : ''} aria-label="Afficher" style="width:22px;height:22px;flex:none;accent-color:${t.couleur}">
-      <div class="grow"><b style="color:${t.couleur}">${esc(t.nom)}</b><div class="petit">${fmtDist(t.dist)} · +${nombre(t.dPlus)} m / −${nombre(t.dMoins)} m${t.source === 'enregistrement' ? ' · enregistrée' : ''}</div></div>
+      <div class="grow"><b style="color:${t.couleur}">${esc(t.nom)}</b><div class="petit">${fmtDist(t.dist)} · +${nombre(t.dPlus)} m / −${nombre(t.dMoins)} m${t.source === 'enregistrement' ? ' · enregistrée' : ''}${t.ar ? ' · aller-retour' : ''}</div></div>
       <button class="icone-btn" aria-label="Détails">›</button>`;
     li.querySelector('input').onchange = async e => { t.visible = e.target.checked; await ecrire('traces', traces); dessinerTraces(); };
     li.querySelector('button').onclick = () => detailTrace(t, c.querySelector('#t-detail'));
@@ -374,11 +417,13 @@ async function detailTrace(t, zone) {
   zone.innerHTML = `<div class="bloc"><h3 style="color:${t.couleur}">${esc(t.nom)}</h3>
     <div class="chiffres"><div><b>${fmtDist(st.dist)}</b><span>distance</span></div><div><b>+${nombre(st.dPlus)} m</b><span>montée</span></div><div><b>−${nombre(st.dMoins)} m</b><span>descente</span></div>${st.max != null ? `<div><b>${nombre(st.max)} m</b><span>point haut</span></div>` : ''}</div>
     ${profilSVG(pts, st, ici)}
+    <label class="check choix-trace" style="border:0;padding:8px 0 0"><input type="checkbox" data-a="ar" ${t.ar ? 'checked' : ''}><span class="nom">Je reviens par le même chemin</span></label>
     <div class="rang"><button class="btn plein" data-a="suivre">Suivre cette trace</button><button class="btn" data-a="zoom">Voir sur la carte</button></div>
     <div class="rang"><button class="btn large" data-a="hl">Télécharger la carte autour</button></div>
     <div class="rang"><button class="btn" data-a="nom">Renommer</button><button class="btn" data-a="exp">Exporter</button><button class="btn danger" data-a="suppr">Supprimer</button></div></div>`;
   zone.querySelector('[data-a=suivre]').onclick = () => { suivi = { id: t.id, nom: t.nom, points: pts, st }; t.visible = true; ecrire('traces', traces); dessinerTraces(); if (idWatch === null) demarrerGPS(false); fermerFeuille(); zoomTrace(t.id); majInfos(); toast('Suivi activé'); };
   zone.querySelector('[data-a=zoom]').onclick = () => { fermerFeuille(); zoomTrace(t.id); };
+  zone.querySelector('[data-a=ar]').onchange = e => { t.ar = e.target.checked; ecrire('traces', traces); };
   zone.querySelector('[data-a=hl]').onclick = () => ouvrirZoneTraces(carte, [t]);
   zone.querySelector('[data-a=exp]').onclick = () => donnerFichier(`${t.nom}.gpx`, versGPX([{ nom: t.nom, points: pts }]), 'application/gpx+xml');
   zone.querySelector('[data-a=nom]').onclick = () => {
@@ -464,6 +509,9 @@ async function arreterEnreg() {
 function majInfos() {
   const z = $('#infos-carte'); if (!z) return;
   const blocs = [];
+  if (carte && carte.getZoom() >= 11 && !aUneCarte(carte.getCenter().lat, carte.getCenter().lng)) {
+    blocs.push('<div style="border-left:4px solid var(--accent)"><b>Pas de carte détaillée ici</b><div class="petit">L’appli couvre la France et la Suisse. Ailleurs, prends Organic Maps.</div></div>');
+  }
   if (mesure) {
     let d = 0; for (let i = 1; i < mesure.length; i++) d += distance(mesure[i - 1], mesure[i]);
     blocs.push(`<div><b>Mesure : ${fmtDist(d)}</b> <span class="petit">(${mesure.length} point${mesure.length > 1 ? 's' : ''})</span>

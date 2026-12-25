@@ -1,6 +1,6 @@
 # Aventure
 
-Mon appli pour partir en rando et en bivouac : cartes IGN hors ligne, position GPS, boussole, traces GPX, fiche de sortie, liste de matos, guide de survie et écran SOS.
+Mon appli pour partir en rando et en bivouac : cartes hors ligne (IGN en France, swisstopo en Suisse), position GPS, boussole, traces GPX, fiche de sortie, liste de matos, guide de survie et écran SOS.
 
 C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche ensuite sans réseau.
 
@@ -12,8 +12,9 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 
 ## Avant chaque sortie
 
-- Onglet Carte, bouton traces : importe le fichier GPX de l'itinéraire.
-- Onglet Sortie : coche les traces de la sortie, puis suis la liste « Prêt à partir ? » : carte hors ligne autour des traces (en Wi-Fi), météo, bulletin avalanche en hiver, sac, quelqu'un prévenu, batterie.
+- Onglet Sortie, bouton « + Nouvelle » : pars d'une sortie prête (traces, horaires, conseils et matos déjà remplis) ou d'une fiche vide.
+- Fiche vide : importe le fichier GPX de l'itinéraire (onglet Carte, bouton traces).
+- Onglet Sortie : coche les traces de la sortie, puis suis la liste « Prêt à partir ? » : carte hors ligne autour des traces (en Wi-Fi), météo au point le plus haut, bulletin avalanche en hiver (BERA en France, SLF en Suisse), sac, quelqu'un prévenu, batterie.
 - Une heure de demi-tour mise dans la sortie s'affiche sur la carte le jour venu, avec le temps avant la nuit.
 - Mets le téléphone en mode avion et vérifie que la carte s'affiche.
 
@@ -21,12 +22,23 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 
 - Écran verrouillé, l'iPhone coupe le GPS des applis web : l'enregistrement de trace ne marche qu'écran allumé.
 - Si le téléphone manque de place, iOS peut effacer les données de l'appli : fais une sauvegarde de temps en temps (Guide, Réglages).
+- La carte détaillée couvre la France et la Suisse. Ailleurs, l'appli l'affiche clairement : prendre Organic Maps.
 - Elle ne remplace ni une carte papier, ni une boussole.
 
 ## Données
 
-- Cartes : © IGN, Géoplateforme (Licence Ouverte Etalab 2.0)
+- Cartes en France : © IGN, Géoplateforme (Licence Ouverte Etalab 2.0)
+- Cartes, pentes et photos en Suisse : © swisstopo. Le service demande de rester sous 600 requêtes par minute : l'appli espace ses téléchargements.
+- Avalanches en Suisse : WSL Institut pour l'étude de la neige et des avalanches SLF, [www.slf.ch](https://www.slf.ch) (CC BY 4.0)
+- Mesures en direct en Suisse : MétéoSuisse (données ouvertes)
 - Cabanes et points d'eau : [refuges.info](https://www.refuges.info) (CC BY-SA)
 - Météo : [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)
 - Affichage de la carte : [Leaflet](https://leafletjs.com) (BSD 2)
 - Titres : Barlow Condensed (SIL Open Font License)
+
+## Versions
+
+- 1.3 : la Suisse (cartes, pentes, photos, bulletin avalanche, mesures en direct, secours), sorties prêtes, météo au point haut avec un deuxième avis sur le vent et l'alerte glace, aller-retour, hachures quand la carte manque.
+- 1.2 : check-list « Prêt à partir ? », BERA, carte autour des traces, nuit et demi-tour sur la carte.
+- 1.1 : nouveau style, météo heure par heure.
+- 1.0 : première version.

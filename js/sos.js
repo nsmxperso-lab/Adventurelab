@@ -1,8 +1,9 @@
 // Onglet SOS : position à donner aux secours, appel 112, SMS, signaux de détresse, fiche médicale.
 import { lire, ecrire } from './db.js';
-import { fmtDec, fmtDMS, nombre } from './geo.js';
+import { fmtDec, fmtDMS, nombre, lv95 } from './geo.js';
+import { enSuisse } from './pays.js';
 import { $, esc, toast, copier, ouvrirFeuille, fermerFeuille } from './ui.js';
-import { position, demarrerGPS, surPosition } from './carte.js';
+import { position, centre, demarrerGPS, surPosition } from './carte.js';
 
 let racine = null, fiche = null;
 
@@ -22,6 +23,7 @@ function rendu() {
   <div class="entete"><div><h1 style="color:var(--sos)">SOS</h1><div class="sous">Garde ton calme. Mets-toi à l’abri si tu peux, puis appelle.</div></div></div>
   <a class="gros112" href="tel:112">Appeler le 112</a>
   <p class="petit">Le 112 marche dans toute l’Europe, et peut passer par le réseau d’un autre opérateur s’il y en a un.</p>
+  <div id="sos-ch"></div>
   <div class="note"><b>Aucun réseau ?</b> Sur iPhone 14 ou plus récent, appelle quand même le 112 : si l’appel ne passe pas, l’iPhone propose d’écrire aux secours par satellite. Mets-toi dehors, avec le ciel et l’horizon dégagés (pas sous les arbres), et suis les flèches pour viser le satellite. Teste la démo avant de partir : Réglages, Appel d’urgence.</div>
   <div class="bloc"><h2>Ma position</h2>
     <div id="sos-pos" class="coords">Recherche du GPS…</div>
@@ -74,7 +76,7 @@ function bonhomme(t) {
 
 function texteSOS() {
   if (!position) return '';
-  return `SOS, j’ai besoin d’aide. Ma position : ${fmtDec(position.lat, position.lon)} (${fmtDMS(position.lat, position.lon)})${position.alt != null ? `, altitude ${Math.round(position.alt)} m` : ''}, précision ${Math.round(position.prec)} m. Carte : https://www.geoportail.gouv.fr/carte?c=${position.lon.toFixed(5)},${position.lat.toFixed(5)}&z=16`;
+  return `SOS, j’ai besoin d’aide. Ma position : ${fmtDec(position.lat, position.lon)} (${fmtDMS(position.lat, position.lon)})${position.alt != null ? `, altitude ${Math.round(position.alt)} m` : ''}, précision ${Math.round(position.prec)} m. Carte : ${enSuisse(position.lat, position.lon) ? `https://maps.google.com/?q=${position.lat.toFixed(5)},${position.lon.toFixed(5)}` : `https://www.geoportail.gouv.fr/carte?c=${position.lon.toFixed(5)},${position.lat.toFixed(5)}&z=16`}`;
 }
 
 function sms(tel) {
@@ -83,11 +85,26 @@ function sms(tel) {
   location.href = `sms:${encodeURIComponent((tel || '').replace(/\s/g, ''))}${sep}body=${encodeURIComponent(texteSOS())}`;
 }
 
+// En Suisse, l'hélicoptère de secours a son propre numéro.
+function majSuisse() {
+  const z = racine.querySelector('#sos-ch'); if (!z) return;
+  let ici = position;
+  try { if (!ici) ici = centre(); } catch (e) { return; }
+  const ch = enSuisse(ici.lat, ici.lon);
+  if (z.dataset.ch === String(ch)) return;
+  z.dataset.ch = String(ch);
+  z.innerHTML = ch ? `<div class="bloc"><h2>En Suisse</h2>
+    <a class="btn danger large" href="tel:1414">Hélico de secours (Rega) : 1414</a>
+    <p class="petit">Tu es en Suisse ou tout près de la frontière. Côté suisse, le 1414 appelle directement l’hélicoptère, même avec une carte SIM française. S’il ne passe pas, appelle le 112.</p></div>` : '';
+}
+
 function majPosition() {
   const z = racine && racine.querySelector('#sos-pos'); if (!z) return;
+  majSuisse();
   if (!position) { z.innerHTML = 'Recherche du GPS…<small>Mets-toi à découvert, ça peut prendre une minute.</small>'; return; }
-  const age = Math.round((Date.now() - position.t) / 1000);
-  z.innerHTML = `${fmtDec(position.lat, position.lon)}<small>${fmtDMS(position.lat, position.lon)}</small>
+  const age = Math.max(0, Math.round((Date.now() - position.t) / 1000));
+  const ch = enSuisse(position.lat, position.lon) ? lv95(position.lat, position.lon) : null;
+  z.innerHTML = `${fmtDec(position.lat, position.lon)}<small>${fmtDMS(position.lat, position.lon)}</small>${ch ? `<small>Suisse : ${nombre(ch.e)} / ${nombre(ch.n)}</small>` : ''}
     <small>${position.alt != null ? `Altitude ${nombre(position.alt)} m · ` : ''}précision ±${nombre(position.prec)} m · il y a ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'}</small>`;
 }
 

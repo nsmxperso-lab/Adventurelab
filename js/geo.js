@@ -39,6 +39,15 @@ export function fmtDMS(lat, lon) {
   return `${f(lat, 'N', 'S')}  ${f(lon, 'E', 'O')}`;
 }
 
+// Coordonnées suisses (LV95), celles des cartes et des secours suisses. Formule approchée de swisstopo, précise au mètre.
+export function lv95(lat, lon) {
+  const p = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
+  return {
+    e: Math.round(2600072.37 + 211455.93 * l - 10938.51 * l * p - 0.36 * l * p * p - 44.54 * l ** 3),
+    n: Math.round(1200147.07 + 308807.95 * p + 3745.25 * l * l + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3)
+  };
+}
+
 // Tuiles (Web Mercator)
 export const lon2x = (lon, z) => (lon + 180) / 360 * 2 ** z;
 export const lat2y = (lat, z) => { const r = rad(lat); return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };

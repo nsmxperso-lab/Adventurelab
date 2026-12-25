@@ -23,6 +23,12 @@ const hiver = [
   ['Thermos', 'Cuisine et eau'], ['Gaz spécial froid (ou garder la cartouche au chaud)', 'Cuisine et eau'], ['Casserole pour faire fondre la neige', 'Cuisine et eau'],
   ['Piles de rechange pour la frontale', 'Navigation et sécurité'], ['Bulletin avalanche lu la veille', 'Navigation et sécurité']
 ];
+const journeeHiver = [
+  ['Petits crampons (à chaînettes)', 'Sac'], ['Bâtons', 'Sac'], ['Raquettes si la neige est profonde', 'Sac'],
+  ['Chaussures montantes imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'], ['Sous-vêtements chauds (pas de coton)', 'Vêtements'],
+  ['Gants + sous-gants', 'Vêtements'], ['Tour de cou ou cagoule', 'Vêtements'],
+  ['Thermos', 'Cuisine et eau'], ['Bulletin avalanche lu la veille', 'Navigation et sécurité']
+];
 const voyage = [
   ['Passeport / carte d’identité + photos ou copies', 'Papiers et divers'], ['Assurance voyage', 'Papiers et divers'], ['Carte bancaire + une de secours', 'Papiers et divers'],
   ['Adaptateur de prise', 'Papiers et divers'], ['Cadenas', 'Sac'], ['Gourde filtrante', 'Cuisine et eau'], ['Anti-moustiques', 'Santé et hygiène'],
@@ -34,6 +40,7 @@ const fabriquer = l => l.map(([nom, cat]) => ({ nom, cat }));
 
 export const MODELES = [
   { id: 'journee', nom: 'Rando à la journée', items: fabriquer(base) },
+  { id: 'journee-hiver', nom: 'Rando à la journée en hiver', items: fabriquer([...base, ...journeeHiver]) },
   { id: 'bivouac', nom: 'Bivouac (beau temps)', items: fabriquer([...base, ...bivouac]) },
   { id: 'hiver', nom: 'Bivouac ou cabane en hiver', items: fabriquer([...base, ...bivouac.filter(([n]) => !/^Duvet$|^Matelas$/.test(n)), ...hiver]) },
   { id: 'voyage', nom: 'Voyage sac à dos', items: fabriquer([...voyage, ['Sac à dos', 'Sac'], ['Veste imperméable', 'Vêtements'], ['Téléphone + batterie externe', 'Navigation et sécurité']]) }

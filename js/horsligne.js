@@ -1,8 +1,9 @@
 // Feuille « Cartes hors ligne » : télécharger la zone affichée ou le long d'une trace, gérer les zones.
-import { estimation, telechargerZone, supprimerZone, place, tuilesCouloir } from './zones.js';
+import { estimation, telechargerZone, supprimerZone, place, tuilesCouloir, partCouverte } from './zones.js';
 import { lire } from './db.js';
 import { distance, fmtDist, nombre } from './geo.js';
 import { ouvrirFeuille, fermerFeuille, esc, toast, confirmer } from './ui.js';
+import { aUneCarte } from './pays.js';
 import { afficherPois } from './carte.js';
 
 const MAX_TUILES = 12000;
@@ -21,7 +22,7 @@ export async function ouvrirZones(carte) {
       <label for="z-nom">Nom de la zone</label>
       <input id="z-nom" value="Zone du ${new Date().toLocaleDateString('fr-FR')}">
       <label>Couches</label>
-      <div class="check" style="border:0;padding:4px 0"><input type="checkbox" checked disabled><span class="nom">Plan IGN</span></div>
+      <div class="check" style="border:0;padding:4px 0"><input type="checkbox" checked disabled><span class="nom">Plan</span></div>
       <div class="check" style="border:0;padding:4px 0"><input type="checkbox" id="z-pentes" checked><span class="nom">Pentes (avalanche)</span></div>
       <div class="check" style="border:0;padding:4px 0"><input type="checkbox" id="z-photos"><span class="nom">Photos aériennes</span></div>
       <label for="z-max">Niveau de détail</label>
@@ -41,11 +42,11 @@ export async function ouvrirZones(carte) {
   const majEst = () => {
     const { couches, maxZ } = choix();
     const e = estimation(b, 10, maxZ, couches);
-    const trop = e.n > MAX_TUILES;
-    c.querySelector('#z-est').innerHTML = trop
-      ? `<span style="color:var(--sos)">Zone trop grande (${nombre(e.n)} tuiles). Zoome un peu sur la carte, ou choisis le détail moyen.</span>`
-      : `${nombre(e.n)} tuiles, environ ${nombre(Math.max(1, e.mo))} Mo.`;
-    c.querySelector('#z-go').disabled = trop || !!enCours;
+    const trop = e.n > MAX_TUILES, part = partCouverte(b);
+    c.querySelector('#z-est').innerHTML = !part ? '<span style="color:var(--sos)">Pas de carte ici : l’appli couvre la France et la Suisse. Ailleurs, prends Organic Maps.</span>'
+      : trop ? `<span style="color:var(--sos)">Zone trop grande (${nombre(e.n)} tuiles). Zoome un peu sur la carte, ou choisis le détail moyen.</span>`
+        : `${nombre(e.n)} tuiles, environ ${nombre(Math.max(1, e.mo))} Mo.${part < 1 ? ' <span style="color:var(--sos)">Une partie de la zone est hors de France et de Suisse : elle restera vide.</span>' : ''}`;
+    c.querySelector('#z-go').disabled = trop || !part || !!enCours;
   };
   c.querySelectorAll('input,select').forEach(i => i.onchange = majEst);
   majEst();
@@ -67,7 +68,7 @@ export async function ouvrirZones(carte) {
     enCours = null;
     if (!zone) { toast('Téléchargement arrêté'); ouvrirZones(carte); return; }
     await afficherPois();
-    toast(zone.erreurs ? `Zone téléchargée, ${zone.erreurs} tuiles manquantes : relance pour compléter` : `Zone « ${zone.nom} » prête hors ligne`, 4500);
+    toast(zone.erreurs ? `Zone téléchargée, ${zone.erreurs} tuiles manquantes : relance pour compléter` : `Zone « ${zone.nom} » prête hors ligne${partCouverte(b) < 1 ? ', sauf hors de France et de Suisse' : ''}`, 4500);
     ouvrirZones(carte);
   };
 
@@ -90,6 +91,7 @@ export async function ouvrirZones(carte) {
 export async function ouvrirZoneTraces(carte, ts, { apres } = {}) {
   const listes = [];
   for (const t of ts) listes.push(await lire('trace:' + t.id, []));
+  const dehors = listes.some(l => l.some(p => !aUneCarte(p[0], p[1])));
   const noms = ts.map(t => `« ${esc(t.nom)} »`).join(', ');
   const plusieurs = ts.length > 1;
   const c = ouvrirFeuille(plusieurs ? 'Carte autour des traces' : 'Carte autour de la trace', `
@@ -98,7 +100,7 @@ export async function ouvrirZoneTraces(carte, ts, { apres } = {}) {
       <label for="zt-marge">Largeur de chaque côté de la trace</label>
       <select id="zt-marge"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km (si tu risques de dévier)</option></select>
       <label>Couches</label>
-      <div class="check" style="border:0;padding:4px 0"><input type="checkbox" checked disabled><span class="nom">Plan IGN</span></div>
+      <div class="check" style="border:0;padding:4px 0"><input type="checkbox" checked disabled><span class="nom">Plan</span></div>
       <div class="check" style="border:0;padding:4px 0"><input type="checkbox" id="zt-pentes" checked><span class="nom">Pentes (avalanche)</span></div>
       <div class="check" style="border:0;padding:4px 0"><input type="checkbox" id="zt-photos"><span class="nom">Photos aériennes</span></div>
       <label for="zt-max">Niveau de détail</label>
@@ -117,7 +119,7 @@ export async function ouvrirZoneTraces(carte, ts, { apres } = {}) {
     const trop = e.n > MAX_TUILES;
     c.querySelector('#zt-est').innerHTML = trop
       ? `<span style="color:var(--sos)">Trop de tuiles (${nombre(e.n)}). Réduis la largeur ou choisis le détail moyen.</span>`
-      : `${nombre(e.n)} tuiles, environ ${nombre(Math.max(1, e.mo))} Mo.`;
+      : `${nombre(e.n)} tuiles, environ ${nombre(Math.max(1, e.mo))} Mo.${dehors ? ' <span style="color:var(--sos)">Une partie de la trace est hors de France et de Suisse : elle restera sans carte.</span>' : ''}`;
     c.querySelector('#zt-go').disabled = trop || !!enCours;
   };
   c.querySelectorAll('input,select').forEach(i => i.onchange = majEst);
@@ -144,7 +146,7 @@ export async function ouvrirZoneTraces(carte, ts, { apres } = {}) {
       const memes = ids => ids && ids.length === zone.traces.length && ids.every(x => zone.traces.includes(x));
       for (const z of await lire('zones', [])) if (z.id !== zone.id && memes(z.traces)) await supprimerZone(z.id);
       await afficherPois();
-      toast(zone.erreurs ? `Carte téléchargée, ${zone.erreurs} tuiles manquantes : relance pour compléter` : 'Carte prête hors ligne', 4500);
+      toast(zone.erreurs ? `Carte téléchargée, ${zone.erreurs} tuiles manquantes : relance pour compléter` : dehors ? 'Carte prête, sauf hors de France et de Suisse' : 'Carte prête hors ligne', 4500);
     } else toast('Téléchargement arrêté');
     if (apres) { if (ouverte) fermerFeuille(); apres(zone); }
     else if (ouverte) ouvrirZones(carte);
