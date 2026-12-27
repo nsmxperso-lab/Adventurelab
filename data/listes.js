@@ -23,6 +23,17 @@ const hiver = [
   ['Thermos', 'Cuisine et eau'], ['Gaz spécial froid (ou garder la cartouche au chaud)', 'Cuisine et eau'], ['Casserole pour faire fondre la neige', 'Cuisine et eau'],
   ['Piles de rechange pour la frontale', 'Navigation et sécurité'], ['Bulletin avalanche lu la veille', 'Navigation et sécurité']
 ];
+// Cabane non gardée : pas de tente, et souvent un poêle sur place.
+const cabaneHiver = [
+  ['Duvet', 'Couchage'], ['Matelas', 'Couchage'], ['Sac étanche pour le couchage', 'Sac'],
+  ['Raquettes + bâtons (ou à louer sur place)', 'Sac'], ['Chaussures chaudes et imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'],
+  ['Sous-vêtements chauds (pas de coton)', 'Vêtements'], ['Doudoune', 'Vêtements'], ['Gants + sous-gants', 'Vêtements'],
+  ['Deuxième bonnet pour dormir', 'Vêtements'], ['Chaussettes sèches pour la nuit', 'Vêtements'], ['Vêtements de rechange au sec', 'Vêtements'],
+  ['Repas du soir et petit-déjeuner', 'Cuisine et eau'], ['Popote + couverts + gobelet', 'Cuisine et eau'], ['Thermos', 'Cuisine et eau'],
+  ['Briquet (x2) et allume-feu pour le poêle', 'Cuisine et eau'],
+  ['Piles de rechange pour la frontale', 'Navigation et sécurité'], ['Bulletin avalanche lu la veille', 'Navigation et sécurité'],
+  ['Brosse à dents, lingettes', 'Santé et hygiène']
+];
 const journeeHiver = [
   ['Petits crampons (à chaînettes)', 'Sac'], ['Bâtons', 'Sac'], ['Raquettes si la neige est profonde', 'Sac'],
   ['Chaussures montantes imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'], ['Sous-vêtements chauds (pas de coton)', 'Vêtements'],
@@ -42,7 +53,8 @@ export const MODELES = [
   { id: 'journee', nom: 'Rando à la journée', items: fabriquer(base) },
   { id: 'journee-hiver', nom: 'Rando à la journée en hiver', items: fabriquer([...base, ...journeeHiver]) },
   { id: 'bivouac', nom: 'Bivouac (beau temps)', items: fabriquer([...base, ...bivouac]) },
-  { id: 'hiver', nom: 'Bivouac ou cabane en hiver', items: fabriquer([...base, ...bivouac.filter(([n]) => !/^Duvet$|^Matelas$/.test(n)), ...hiver]) },
+  { id: 'cabane-hiver', nom: 'Nuit en cabane en hiver', items: fabriquer([...base, ...cabaneHiver]) },
+  { id: 'hiver', nom: 'Bivouac en hiver', items: fabriquer([...base, ...bivouac.filter(([n]) => !/^Duvet$|^Matelas$/.test(n)), ...hiver]) },
   { id: 'voyage', nom: 'Voyage sac à dos', items: fabriquer([...voyage, ['Sac à dos', 'Sac'], ['Veste imperméable', 'Vêtements'], ['Téléphone + batterie externe', 'Navigation et sécurité']]) }
 ];
 

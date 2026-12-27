@@ -1,7 +1,7 @@
 // Onglet Sortie : check-list « Prêt à partir ? », fiche de sortie, soleil, temps de marche, météo, « prévenir quelqu'un ».
 import { lire, ecrire, effacer, id } from './db.js';
 import { soleil, fmtHeure, fmtDec, fmtDist, nombre, tempsMarche, fmtDuree, MODES, distance, regionBERA, saisonBERA, lienBERA } from './geo.js';
-import { esc, toast, confirmer, partagerTexte, copier, lireFichier, imageEnDataURL, ouvrirImage, ouvrirFeuille, fermerFeuille } from './ui.js';
+import { esc, insecable, toast, confirmer, partagerTexte, copier, lireFichier, imageEnDataURL, ouvrirImage, ouvrirFeuille, fermerFeuille } from './ui.js';
 import { centre, position, listeTraces, carteLeaflet, ajouterTracesPretes } from './carte.js';
 import { chargerMeteo, derniereMeteo, renduMeteo } from './meteo.js';
 import { couvertureTraces } from './zones.js';
@@ -38,11 +38,12 @@ function choisirNouvelle() {
     <button class="btn large" id="n-vide">Partir d’une fiche vide</button>
     <h3 style="margin:20px 0 2px">Sorties prêtes</h3>
     <p class="petit">Traces, horaires, conseils et liste de matos déjà remplis. Tu changes ce que tu veux ensuite.</p>
-    <label for="n-jour">Jour</label><input id="n-jour" type="date" value="${local(prochainDimanche()).slice(0, 10)}">
-    <ul class="liste">${SORTIES_PRETES.map(m => `<li><span class="grow"><b>${esc(m.nom)}</b><div class="petit">${esc(m.lieu)}<br>${esc(m.resume)}</div></span><button class="btn accent" data-pret="${m.id}">Ajouter</button></li>`).join('')}</ul>`);
+    ${SORTIES_PRETES.map(m => `<div class="prete"><b>${esc(m.nom)}</b><div class="petit">${esc(insecable(m.lieu))}<br>${esc(insecable(m.resume))}</div>
+      <label for="n-${m.id}">${m.jours > 1 ? 'Premier jour' : 'Jour'}</label>
+      <div class="rang"><input id="n-${m.id}" type="date" value="${local(prochain(m.semaine || 0)).slice(0, 10)}"><button class="btn accent" data-pret="${m.id}">Ajouter</button></div></div>`).join('')}`);
   c.querySelector('#n-vide').onclick = () => { fermerFeuille(); nouvelle(); };
   c.querySelectorAll('[data-pret]').forEach(b => b.onclick = async () => {
-    const jour = c.querySelector('#n-jour').value;
+    const jour = c.querySelector(`#n-${b.dataset.pret}`).value;
     if (!jour) { toast('Choisis d’abord le jour'); return; }
     b.disabled = true;
     await depuisModele(SORTIES_PRETES.find(m => m.id === b.dataset.pret), jour);
@@ -50,20 +51,21 @@ function choisirNouvelle() {
   });
 }
 
-function prochainDimanche() {
-  const d = new Date();
-  if (d.getDay() === 0 && d.getHours() < 12) return d;
-  d.setDate(d.getDate() + (7 - d.getDay()));
+// Le prochain jour de la semaine voulu (0 = dimanche). Le jour même, jusqu'à midi.
+function prochain(semaine) {
+  const d = new Date(), ecart = (semaine - d.getDay() + 7) % 7;
+  d.setDate(d.getDate() + (ecart || (d.getHours() < 12 ? 0 : 7)));
   return d;
 }
 
 async function depuisModele(m, jour) {
   const traceIds = await ajouterTracesPretes(m);
   const modele = MODELES.find(x => x.id === m.modele);
-  const retour = `${jour}T${m.retour}`;
+  const fin = new Date(`${jour}T12:00`); fin.setDate(fin.getDate() + (m.jours || 1) - 1);
+  const dernier = local(fin).slice(0, 10), retour = `${dernier}T${m.retour}`;
   const s = {
-    id: id(), nom: m.nom, debut: `${jour}T${m.depart}`, retour, alerte: local(new Date(new Date(retour).getTime() + 2 * 3600e3)), demiTour: `${jour}T${m.demiTour}`,
-    lieu: m.points[0] ? { lat: m.points[0].lat, lon: m.points[0].lon, nom: m.points[0].nom } : null, itineraire: m.itineraire, traceId: traceIds[0] || '', traceIds, mode: m.mode, participants: '', transport: '', contactNom: '', contactTel: '', notes: m.notes,
+    id: id(), prete: m.id, nom: m.nom, debut: `${jour}T${m.depart}`, retour, alerte: m.alerte ? `${dernier}T${m.alerte}` : local(new Date(new Date(retour).getTime() + 2 * 3600e3)), demiTour: `${dernier}T${m.demiTour}`,
+    lieu: m.points[0] ? { lat: m.points[0].lat, lon: m.points[0].lon, nom: m.points[0].nom } : null, itineraire: insecable(m.itineraire), traceId: traceIds[0] || '', traceIds, mode: m.mode, participants: '', transport: insecable(m.transport), nuit: insecable(m.nuit), soir: m.soir || '', contactNom: '', contactTel: '', notes: insecable(m.notes),
     liste: modele ? modele.items.map(i => ({ id: id(), nom: i.nom, cat: i.cat, poids: '', fait: false })) : [], pret: {}, beraNote: ''
   };
   sorties.push(s); active = s; beraOuvert = null; slfOuvert = false;
@@ -83,6 +85,14 @@ const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOSt
 const lireDate = v => v ? new Date(v) : null;
 const fmtQuand = v => { const d = lireDate(v); return d ? `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${fmtHeure(d)}` : '–'; };
 const quand = t => { const d = new Date(t); return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'numeric' })} à ${fmtHeure(d)}`; };
+// Les soirs passés dehors : du premier jour à la veille du retour. Vide pour une sortie d'un jour.
+function soirs(s) {
+  const a = lireDate(s.debut), b = lireDate(s.retour), l = [];
+  if (!a || !b) return l;
+  for (const d = new Date(a.getFullYear(), a.getMonth(), a.getDate()); d < b && d.toDateString() !== b.toDateString() && l.length < 30; d.setDate(d.getDate() + 1)) l.push(new Date(d));
+  return l;
+}
+const modelePret = s => SORTIES_PRETES.find(m => m.id === s.prete) || null;
 function depuis(t) {
   const min = (Date.now() - t) / 60000;
   if (min < 2) return 'à l’instant';
@@ -114,6 +124,42 @@ async function lieuMeteo(s) {
   return l ? { lat: l.lat, lon: l.lon, alt: null, nom: '' } : null;
 }
 
+// Sur plusieurs jours, avec une trace cochée par jour : le point haut de chaque jour, et le bout de sa trace, là où on dort.
+async function lieuxParJour(s) {
+  const n = soirs(s).length + 1, l = [];
+  if (n < 2 || (s.traceIds || []).length !== n) return l;
+  for (const idt of s.traceIds) {
+    const pts = (await lire('trace:' + idt, [])).filter(p => p[2] != null);
+    if (!pts.length) return [];
+    const lieu = p => ({ lat: p[0], lon: p[1], alt: p[2] });
+    l.push({ haut: lieu(pts.reduce((a, p) => p[2] > a[2] ? p : a)), bout: lieu(pts[pts.length - 1]) });
+  }
+  return l;
+}
+
+// La prévision gardée dans le téléphone est-elle celle d'un autre endroit ?
+const ailleurs = (m, l) => !!(m && m._lieu && l) && (distance([l.lat, l.lon], [m._lieu.lat, m._lieu.lon]) > 25000 || (l.alt != null && Math.abs((m.elevation ?? l.alt) - l.alt) > 200));
+
+// Le plan d'une sortie prête : les étapes de chaque jour, puis ce qu'il faut cocher le matin avant de partir au sommet.
+function renduPlan(s) {
+  const m = modelePret(s);
+  if (!m || !m.plan) return '';
+  const jour = n => { const d = lireDate(s.debut); if (!d) return `Jour ${n + 1}`; d.setDate(d.getDate() + n); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+  return `<div class="bloc" id="s-plan"><h2>Le plan</h2>
+    ${m.plan.map((etapes, n) => `<h3 class="plan-jour">${jour(n)}</h3><ul class="plan">${etapes.map(([h, t]) => `<li><b>${esc(h)}</b><span>${esc(insecable(t))}</span></li>`).join('')}</ul>`).join('')}
+    ${m.feuVert ? `<h3>Avant de partir au sommet</h3><p class="petit">À cocher le matin même. S’il en manque une, pas de sommet.</p>
+    ${m.feuVert.map((t, i) => `<label class="check choix-trace"><input type="checkbox" data-vert="${i}" ${cocheAujourdhui(s, i) ? 'checked' : ''}><span class="nom">${esc(insecable(t))}</span></label>`).join('')}
+    <p class="feu" id="s-feu"></p>` : ''}
+    ${m.demiTourSi ? `<h3>Demi-tour si</h3><ul class="puces">${m.demiTourSi.map(t => `<li>${esc(insecable(t))}</li>`).join('')}</ul>` : ''}</div>`;
+}
+// Une case cochée la veille ne compte pas : les conditions changent dans la nuit.
+const cocheAujourdhui = (s, i) => !!(s.vert && s.vert[i]) && new Date(s.vert[i]).toDateString() === new Date().toDateString();
+function majFeu(s) {
+  const z = racine.querySelector('#s-feu'), m = modelePret(s); if (!z || !m) return;
+  const tout = m.feuVert.every((_, i) => cocheAujourdhui(s, i)), dt = lireDate(s.demiTour);
+  z.textContent = tout ? `Tout y est, tu peux monter.${dt ? ` Demi-tour à ${fmtHeure(dt)}, où que tu sois.` : ''}` : '';
+}
+
 async function rendu() {
   const enLigne = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -134,7 +180,9 @@ async function rendu() {
   s.traceIds = (s.traceIds || []).filter(t => traces.some(x => x.id === t));
   s.suisse = await passeEnSuisse(s);
   s.debutTrace = s.lieu ? null : await lieuDe(s);
+  const nuits = soirs(s).length;
   h += `<div class="bloc" id="s-pret"></div>
+  ${renduPlan(s)}
   <div class="bloc">
     <label for="f-nom">Nom</label><input id="f-nom" data-k="nom" value="${esc(s.nom)}">
     <label for="f-debut">Départ</label><input id="f-debut" type="datetime-local" data-k="debut" value="${esc(s.debut)}">
@@ -142,6 +190,7 @@ async function rendu() {
     <label for="f-dt">Demi-tour au plus tard <span class="facultatif">facultatif</span></label><input id="f-dt" type="datetime-local" data-k="demiTour" value="${esc(s.demiTour || '')}">
     <p class="petit">Affichée sur la carte le jour venu. Pour la calculer : onglet Guide, outil « Heure de demi-tour ».</p>
     <label for="f-iti">Itinéraire</label><textarea id="f-iti" data-k="itineraire" placeholder="Étapes, refuge, sommet…">${esc(s.itineraire)}</textarea>
+    ${nuits ? `<label for="f-nuit">Où tu dors</label><textarea id="f-nuit" class="court" data-k="nuit" placeholder="Cabane, bivouac, avec les coordonnées">${esc(s.nuit || '')}</textarea>` : ''}
     <label>Traces de la sortie</label>
     <div id="s-traces">${traces.length ? traces.map(t => `<label class="check choix-trace"><input type="checkbox" data-trace="${t.id}" ${s.traceIds.includes(t.id) ? 'checked' : ''}><span class="nom" style="color:${t.couleur}">${esc(t.nom)}</span><span class="poids">${fmtDist(t.dist)}</span></label>`).join('') : '<p class="petit">Aucune trace pour l’instant : importe un GPX depuis la carte (bouton Traces).</p>'}</div>
     <label for="f-mode">Façon de marcher</label><select id="f-mode" data-k="mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${k === s.mode ? 'selected' : ''}>${m.nom}</option>`).join('')}</select>
@@ -149,8 +198,8 @@ async function rendu() {
     <label>Lieu de départ</label>
     <div class="petit" id="s-lieu">${s.lieu ? `${esc(s.lieu.nom || 'Point choisi')} · ${fmtDec(s.lieu.lat, s.lieu.lon)}` : 'Pas encore choisi'}</div>
     <div class="rang"><button class="btn" id="s-lieu-carte">Centre de la carte</button><button class="btn" id="s-lieu-gps">Ma position</button>${s.traceIds.length ? '<button class="btn" id="s-lieu-trace">Début de la trace</button>' : ''}</div>
-    <label for="f-part">Avec qui</label><input id="f-part" data-k="participants" value="${esc(s.participants)}" placeholder="Prénoms">
-    <label for="f-trans">Transport</label><input id="f-trans" data-k="transport" value="${esc(s.transport)}" placeholder="Train, car, horaires…">
+    <label for="f-part">Avec qui</label><input id="f-part" data-k="participants" value="${esc(s.participants)}" placeholder="Prénoms, ou « seul »">
+    <label for="f-trans">Transport</label><textarea id="f-trans" class="court" data-k="transport" placeholder="Train, car, horaires…">${esc(s.transport)}</textarea>
     <label for="f-notes">Notes</label><textarea id="f-notes" data-k="notes">${esc(s.notes)}</textarea>
   </div>
   <div class="bloc" id="s-soleil"></div>
@@ -158,7 +207,8 @@ async function rendu() {
     <p class="petit">Avant de partir, envoie ton plan à un proche qui ne vient pas. S’il n’a pas de nouvelles à l’heure prévue, il appelle les secours.</p>
     <div class="grille2"><div><label for="f-cnom">Son prénom</label><input id="f-cnom" data-k="contactNom" value="${esc(s.contactNom)}"></div>
     <div><label for="f-ctel">Son numéro</label><input id="f-ctel" type="tel" data-k="contactTel" value="${esc(s.contactTel)}"></div></div>
-    <label for="f-alerte">Alerte si pas de nouvelles à</label><input id="f-alerte" type="datetime-local" data-k="alerte" value="${esc(s.alerte)}">
+    ${nuits ? `<label for="f-soir">Alerte si pas de nouvelles le soir à <span class="facultatif">facultatif</span></label><input id="f-soir" type="time" data-k="soir" value="${esc(s.soir || '')}">` : ''}
+    <label for="f-alerte">Alerte si pas de nouvelles ${nuits ? 'du retour ' : ''}à</label><input id="f-alerte" type="datetime-local" data-k="alerte" value="${esc(s.alerte)}">
     <label>Message</label><div class="bloc" id="s-msg" style="white-space:pre-wrap;font-size:15px;margin:6px 0"></div>
     <div class="rang"><button class="btn plein" id="s-envoyer">Envoyer</button><button class="btn" id="s-copier">Copier</button></div>
   </div>
@@ -175,7 +225,7 @@ async function rendu() {
   const etirer = z => { z.style.height = 'auto'; z.style.height = `${z.scrollHeight + 3}px`; };
   racine.querySelectorAll('textarea[data-k]').forEach(z => { if (z.scrollHeight) etirer(z); z.addEventListener('input', () => etirer(z)); });
   racine.querySelectorAll('[data-k]').forEach(i => {
-    const ev = i.tagName === 'SELECT' || i.type === 'datetime-local' ? 'change' : 'input';
+    const ev = i.tagName === 'SELECT' || i.type === 'datetime-local' || i.type === 'time' ? 'change' : 'input';
     i.addEventListener(ev, () => {
       s[i.dataset.k] = i.value;
       if (i.dataset.k === 'retour' && s.retour) s.alerte = local(new Date(new Date(s.retour).getTime() + 2 * 3600e3));
@@ -184,6 +234,11 @@ async function rendu() {
       if (['retour', 'debut'].includes(i.dataset.k)) rendu();
     });
   });
+  racine.querySelectorAll('[data-vert]').forEach(i => i.onchange = () => {
+    s.vert = { ...(s.vert || {}), [i.dataset.vert]: i.checked ? Date.now() : 0 };
+    sauver(); majFeu(s);
+  });
+  majFeu(s);
   racine.querySelectorAll('[data-trace]').forEach(i => i.onchange = () => {
     s.traceIds = [...racine.querySelectorAll('[data-trace]:checked')].map(x => x.dataset.trace);
     s.traceId = s.traceIds[0] || '';
@@ -243,7 +298,7 @@ async function majPret() {
   }
 
   const m = await derniereMeteo(), lm = await lieuMeteo(s);
-  const loin = m && m._lieu && lm ? distance([lm.lat, lm.lon], [m._lieu.lat, m._lieu.lon]) > 25000 || (lm.alt != null && Math.abs((m.elevation ?? lm.alt) - lm.alt) > 200) : false;
+  const loin = ailleurs(m, lm);
   const fraiche = !!(m && m._date && Date.now() - m._date < 24 * 3600e3 && !loin);
   items.push({
     cle: 'meteo', auto: true, ok: fraiche, titre: 'Météo du jour',
@@ -254,15 +309,16 @@ async function majPret() {
 
   const region = lieu ? regionBERA(lieu.lat, lieu.lon) : null;
   if (region && saisonBERA(lireDate(s.debut) || new Date())) {
+    const pret = modelePret(s);
     const captures = await lire('bera:' + s.id, []);
     const ouvert = beraOuvert === null ? !s.pret.bera : beraOuvert;
     const resume = [captures.length ? `${captures.length} capture${captures.length > 1 ? 's' : ''}` : '', s.beraNote ? 'notes' : ''].filter(Boolean).join(' et ');
     items.push({
       cle: 'bera', auto: false, ok: !!s.pret.bera, titre: 'Bulletin avalanche (BERA)',
-      detail: s.pret.bera && !ouvert && resume ? `Lu · ${resume} à relire` : 'Il paraît vers 16 h pour le lendemain : lis-le la veille au soir',
+      detail: s.pret.bera && !ouvert && resume ? `Lu · ${resume} à relire` : `${pret && pret.massif ? `Massif : ${pret.massif}. ` : ''}Il paraît vers 16 h pour le lendemain : lis-le la veille au soir`,
       action: s.pret.bera ? (ouvert ? 'Masquer' : 'Voir') : null,
       faire: () => { beraOuvert = !ouvert; majPret(); },
-      plus: !ouvert ? '' : `<div class="pret-plus">
+      plus: !ouvert ? '' : `<div class="pret-plus">${pret && pret.regleBera ? `<p class="regle">${esc(pret.regleBera)}</p>` : ''}
         <div class="rang" style="margin-top:0"><a class="btn accent" href="${lienBERA(region)}" target="_blank" rel="noopener">Ouvrir le BERA</a><button class="btn" id="b-capt">Joindre une capture</button></div>
         ${captures.length ? `<div class="captures">${captures.map(c => `<figure><img src="${c.data}" data-c="${c.id}" alt="Capture du BERA"><figcaption>${quand(c.date)}<button class="icone-btn" data-supp="${c.id}" aria-label="Retirer cette capture">×</button></figcaption></figure>`).join('')}</div>` : ''}
         <label for="f-bera">À retenir</label>
@@ -378,14 +434,21 @@ function message(s) {
   const lignes = [`Salut ${s.contactNom || ''}`.trim() + ', je pars en sortie : ' + s.nom + '.'];
   lignes.push(`Départ ${fmtQuand(s.debut)}.`);
   lignes.push(`Retour prévu ${fmtQuand(s.retour)}.`);
-  if (s.itineraire) lignes.push(`Itinéraire : ${s.itineraire}`);
+  const nuits = soirs(s);
+  if (nuits.length && s.nuit) lignes.push(`Je dors ici : ${s.nuit}.`);
+  const champ = (titre, v) => `${titre} :${v.includes('\n') ? '\n' : ' '}${v}`; // un texte de plusieurs lignes commence à la ligne
+  if (s.itineraire) lignes.push(champ('Itinéraire', s.itineraire));
   const dep = s.lieu || s.debutTrace;
   if (dep) lignes.push(`Point de départ : ${fmtDec(dep.lat, dep.lon)}`);
-  if (s.participants) lignes.push(`Avec : ${s.participants}`);
-  if (s.transport) lignes.push(`Transport : ${s.transport}`);
+  if (s.participants) lignes.push(/^seule?$/i.test(s.participants.trim()) ? `Je pars ${s.participants.trim().toLowerCase()}.` : `Avec : ${s.participants}`);
+  if (s.transport) lignes.push(champ('Transport', s.transport));
+  // une heure d'alerte par soir passé dehors, puis celle du retour
+  const heure = nuits.length && s.soir ? fmtHeure(new Date(`2000-01-01T${s.soir}`)) : '';
+  if (heure) lignes.push('Je t’écris le soir en arrivant, et quand je suis redescendu.');
+  const quandAlerter = [...(!heure ? [] : nuits.length > 2 ? [`un soir à ${heure}`] : nuits.map(d => `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${heure}`)), fmtQuand(s.alerte)].join(', ou ');
   lignes.push(s.suisse
-    ? `Si t’as pas de nouvelles de moi ${fmtQuand(s.alerte)}, appelle les secours suisses (Rega) au +41 333 333 333, ou le 112, et donne-leur ce message.`
-    : `Si t’as pas de nouvelles de moi ${fmtQuand(s.alerte)}, appelle le 112 et donne-leur ce message.`);
+    ? `Si t’as pas de nouvelles de moi ${quandAlerter}, appelle les secours suisses (Rega) au +41 333 333 333, ou le 112, et donne-leur ce message.`
+    : `Si t’as pas de nouvelles de moi ${quandAlerter}, appelle le 112 et donne-leur ce message.`);
   return lignes.join('\n');
 }
 
@@ -394,12 +457,20 @@ async function majCalculs() {
   const msg = racine.querySelector('#s-msg'); if (msg) msg.textContent = message(s);
   const zt = racine.querySelector('#s-temps');
   if (zt) {
-    const ts = (await listeTraces()).filter(t => (s.traceIds || []).includes(t.id));
+    const toutes = await listeTraces(), ts = (s.traceIds || []).map(i => toutes.find(t => t.id === i)).filter(Boolean);
     const duree = t => fmtDuree(tempsMarche(t.dist, t.dPlus, t.dMoins, s.mode));
     // aller-retour par le même chemin : la descente se calcule à l'envers
     const retourDe = t => tempsMarche(t.dist, t.dMoins, t.dPlus, s.mode);
     const totalAR = t => fmtDuree(tempsMarche(t.dist, t.dPlus, t.dMoins, s.mode) + retourDe(t));
-    if (ts.length === 1 && ts[0].ar) {
+    const nuits = soirs(s);
+    if (nuits.length === 1 && ts.length === 2 && ts.every(t => t.ar)) {
+      // une trace par jour, aller-retour : la descente de la première se fait le deuxième jour
+      const [a, b] = ts, jour = d => new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' });
+      const ligne = (titre, texte, temps) => `<li><span class="grow"><b class="jour">${titre}</b><div class="petit">${texte}</div></span><b class="duree">${temps}</b></li>`;
+      zt.innerHTML = `<ul class="liste">${ligne(jour(s.debut), `${fmtDist(a.dist)} · +${nombre(a.dPlus)} m`, duree(a))}
+        ${ligne(jour(s.retour), `${fmtDist(2 * b.dist + a.dist)} · +${nombre(b.dPlus + b.dMoins + a.dMoins)} m<br>aller ${duree(b)}, retour ${fmtDuree(retourDe(b))}, puis ${fmtDuree(retourDe(a))} pour redescendre`, fmtDuree(tempsMarche(b.dist, b.dPlus, b.dMoins, s.mode) + retourDe(b) + retourDe(a)))}</ul>
+        <p class="petit">Temps de marche sans les pauses.</p>`;
+    } else if (ts.length === 1 && ts[0].ar) {
       const t = ts[0];
       zt.innerHTML = `<div class="chiffres"><div><b>${duree(t)}</b><span>aller, +${nombre(t.dPlus)} m</span></div><div><b>${fmtDuree(retourDe(t))}</b><span>retour</span></div><div><b>${totalAR(t)}</b><span>en tout, sans les pauses</span></div></div>`;
     } else if (ts.length === 1) {
@@ -417,7 +488,7 @@ async function majCalculs() {
     if (!lieu || !d) { zs.innerHTML = '<h2>Soleil</h2><p class="petit">Choisis un lieu de départ pour voir les heures de jour.</p>'; return; }
     const fin = lireDate(s.retour) || d;
     let lignes = '';
-    for (let j = new Date(d); j <= fin || lignes === ''; j.setDate(j.getDate() + 1)) {
+    for (let j = new Date(d); j <= fin || lignes === '' || j.toDateString() === fin.toDateString(); j.setDate(j.getDate() + 1)) {
       const so = soleil(j, lieu.lat, lieu.lon);
       lignes += `<li><b style="flex:none;width:6.2em">${j.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</b><span class="grow">lever ${fmtHeure(so.lever)} · coucher <b>${fmtHeure(so.coucher)}</b> · nuit ${fmtHeure(so.nuit)}</span></li>`;
       if (lignes.length > 2000) break;
@@ -431,12 +502,16 @@ async function majMeteo(forcer) {
   const s = active;
   const der = await derniereMeteo();
   const debut = lireDate(s.debut), fin = lireDate(s.retour);
-  if (der) z.innerHTML = renduMeteo(der, debut, fin);
-  if (!forcer) { if (!der) z.innerHTML = '<p class="petit">Choisis un lieu de départ, puis mets à jour la prévision (il faut du réseau).</p>'; return; }
   const lieu = (await lieuMeteo(s)) || (position ? { lat: position.lat, lon: position.lon, alt: null, nom: '' } : null);
+  // jamais la météo d'une autre sortie sous celle-ci
+  const autre = ailleurs(der, lieu);
+  const garde = !der ? '<p class="petit">Choisis un lieu de départ, puis mets à jour la prévision (il faut du réseau).</p>'
+    : autre ? '<p class="petit">La dernière prévision est pour un autre endroit. Mets-la à jour, il faut du réseau.</p>' : renduMeteo(der, debut, fin);
+  z.innerHTML = garde;
+  if (!forcer) return;
   if (!lieu) { toast('Choisis d’abord un lieu de départ'); return; }
-  if (!navigator.onLine) { toast('Pas de réseau : la dernière prévision reste affichée'); return; }
+  if (!navigator.onLine) { toast(der && !autre ? 'Pas de réseau : la dernière prévision reste affichée' : 'Pas de réseau : reconnecte-toi pour charger la prévision'); return; }
   z.innerHTML = '<p class="petit">Chargement…</p>';
-  try { z.innerHTML = renduMeteo(await chargerMeteo(lieu.lat, lieu.lon, lieu.alt, lieu.nom), debut, fin); }
-  catch (e) { z.innerHTML = der ? renduMeteo(der, debut, fin) : ''; toast('Météo indisponible pour le moment'); }
+  try { z.innerHTML = renduMeteo(await chargerMeteo(lieu.lat, lieu.lon, lieu.alt, lieu.nom, await lieuxParJour(s)), debut, fin); }
+  catch (e) { z.innerHTML = garde; toast('Météo indisponible pour le moment'); }
 }

@@ -31,6 +31,12 @@ export const SECTIONS = [
     <li>Petit espace = plus chaud. À plusieurs, serrez-vous.</li>
     <li>Couverture de survie : enroule-toi dedans, sous les vêtements de pluie si possible. Le côté n’a pas vraiment d’importance.</li>
     <li>Pour mieux dormir au froid : mange avant de te coucher, garde une bouteille d’eau chaude bien fermée dans le duvet, va aux toilettes avant, et ne respire pas dans le duvet (l’humidité le refroidit).</li></ul>
+    <h3>Poêle ou réchaud dans une cabane</h3>
+    <p>Un feu qui brûle mal fabrique du <b>monoxyde de carbone</b>. Ça ne se voit pas, ça ne sent rien, et ça tue.</p>
+    <ul><li>Ne bouche jamais les aérations, même s’il fait froid, et aère avant de dormir.</li>
+    <li>Dans le poêle : que du bois, sans peinture ni vernis. Laisse le feu s’éteindre avant de dormir, ne le laisse pas couver.</li>
+    <li>Réchaud : porte ou fenêtre entrouverte, et jamais pour te chauffer.</li>
+    <li>Mal de tête, nausée, vertiges : sors tout de suite, laisse ouvert derrière toi, et appelle le 112.</li></ul>
     <div class="note">Cabanes non gardées : laisse-les propres, ramasse ton bois pour le suivant, ferme bien la porte en partant.</div>`
   },
   {

@@ -1,7 +1,7 @@
 // Météo (Open-Meteo, gratuit, sans clé) : prévision gardée pour la consulter sans réseau.
 import { lire, ecrire } from './db.js';
 import { esc } from './ui.js';
-import { nombre, ressenti, fmtHeure } from './geo.js';
+import { nombre, ressenti, fmtHeure, soleil } from './geo.js';
 import { fetchDelai } from './zones.js';
 import { enSuisse } from './pays.js';
 import { chargerStation } from './suisse.js';
@@ -18,7 +18,17 @@ export const texteCode = c => CODES[c] || '–';
 // Deuxième avis : le service météo du pays. En montagne, les modèles se contredisent souvent sur le vent.
 const avisDe = (lat, lon) => enSuisse(lat, lon) ? { nom: 'MétéoSuisse', modele: 'meteoswiss_icon_ch2' } : { nom: 'Météo-France', modele: 'meteofrance_seamless' };
 
-export async function chargerMeteo(lat, lon, alt = null, nom = '') {
+// Prévision heure par heure à un autre endroit de la sortie (la cabane, par exemple).
+async function serie({ lat, lon, alt }) {
+  const q = new URLSearchParams({ latitude: lat.toFixed(4), longitude: lon.toFixed(4), timezone: 'auto', forecast_days: '7', hourly: 'temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,visibility' });
+  if (alt != null) q.set('elevation', String(Math.round(alt)));
+  const x = await fetchDelai('https://api.open-meteo.com/v1/forecast?' + q.toString(), 15000);
+  return x.ok ? (await x.json()).hourly : null;
+}
+const presque = (a, b) => Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01 && Math.abs((a.alt ?? 0) - (b.alt ?? 0)) < 60;
+
+// jours (sortie de plusieurs jours) : pour chacun, { haut, bout } = son point haut et l'endroit où on dort.
+export async function chargerMeteo(lat, lon, alt = null, nom = '', jours = []) {
   const p = new URLSearchParams({
     latitude: lat.toFixed(4), longitude: lon.toFixed(4), timezone: 'auto', forecast_days: '7',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max',
@@ -42,11 +52,21 @@ export async function chargerMeteo(lat, lon, alt = null, nom = '') {
   ]);
   if (a) j._avis = { nom: avis.nom, hourly: a };
   if (st) j._station = st;
+  if (jours.length) {
+    const faits = []; // un seul chargement par endroit
+    const prendre = async l => {
+      if (presque(l, { lat, lon, alt })) return { alt: l.alt, principal: true };
+      let f = faits.find(x => presque(x.lieu, l));
+      if (!f) { f = { lieu: l, h: serie(l).catch(() => null) }; faits.push(f); }
+      return { alt: l.alt, hourly: await f.h };
+    };
+    j._jours = await Promise.all(jours.map(async (d, i) => ({ haut: await prendre(d.haut), nuit: i < jours.length - 1 ? await prendre(d.bout) : null })));
+  }
   await ecrire('meteo-derniere', j);
   return j;
 }
 
-// L'essentiel entre l'heure de départ et l'heure de retour, pour une sortie d'un jour ou deux au plus.
+// L'essentiel entre deux heures : du départ au retour, ou un jour d'une sortie plus longue.
 export function resumeSortie(j, debut, fin) {
   if (!j || !j.hourly || !debut || !fin || fin - debut > 40 * 3600e3 || fin <= debut) return null;
   const pendant = h => h.time.map((t, i) => [new Date(t).getTime(), i]).filter(([t]) => t >= debut - 1800e3 && t <= +fin + 1800e3).map(x => x[1]);
@@ -72,8 +92,11 @@ export function resumeSortie(j, debut, fin) {
   return r;
 }
 
-function renduResume(r, j, debut, fin) {
-  const n = v => nombre(v) === '-0' ? '0' : nombre(v).replace('-', '−');
+const degres = v => nombre(v) === '-0' ? '0' : nombre(v).replace('-', '−');
+const jourCourt = d => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' });
+
+function lignesResume(r) {
+  const n = degres;
   const fort = Math.max(r.rafales, r.autre ? r.autre.rafales : 0), faible = Math.min(r.rafales, r.autre ? r.autre.rafales : r.rafales);
   const ecart = r.autre && fort - faible >= 12;
   const l = [];
@@ -83,10 +106,40 @@ function renduResume(r, j, debut, fin) {
   if (r.pluie >= 0.2) l.push(['', `Pluie : ${nombre(r.pluie, 1)} mm`]);
   if (r.brouillard) l.push(['gare', `Brouillard possible vers ${fmtHeure(r.brouillard)}`]);
   if (r.regel) l.push(['gare', 'Ça regèle après un redoux : glace probable, même cachée sous la neige fraîche']);
-  const meme = debut.toDateString() === fin.toDateString();
-  return `<div class="resume"><h3>Pendant ta sortie</h3>
-    <div class="petit">${debut.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })}, de ${fmtHeure(debut)} à ${meme ? '' : `${fin.toLocaleDateString('fr-FR', { weekday: 'long' })} `}${fmtHeure(fin)}${j.elevation ? `, à ${nombre(j.elevation)} m` : ''}</div>
-    <ul>${l.map(([c, t]) => `<li class="${c}">${t}</li>`).join('')}</ul></div>`;
+  return `<ul>${l.map(([c, t]) => `<li class="${c}">${t}</li>`).join('')}</ul>`;
+}
+const enTete = (a, b, alt) => `<div class="petit">${jourCourt(a)}, de ${fmtHeure(a)} à ${fmtHeure(b)}${alt ? `, à ${nombre(alt)} m` : ''}</div>`;
+
+// Sortie de plusieurs jours : chaque jour des premières lueurs à la nuit, au point haut du jour, et le froid de chaque nuit là où on dort.
+function renduJours(j, debut, fin) {
+  if (!j._lieu || !j.hourly || fin <= debut) return '';
+  const { lat, lon } = j._lieu, blocs = [];
+  let nuitTombee = null;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + i, 12), so = soleil(d, lat, lon);
+    const a = new Date(Math.max(debut, so.aube)), b = new Date(Math.min(fin, so.nuit));
+    const jr = (j._jours || [])[i], hier = (j._jours || [])[i - 1];
+    if (nuitTombee && hier && hier.nuit) {
+      const h = hier.nuit.principal ? j.hourly : hier.nuit.hourly;
+      const T = h ? h.time.map((t, k) => [new Date(t), h.temperature_2m[k]]).filter(([t, v]) => t >= nuitTombee && t <= so.lever && v != null).map(x => x[1]) : [];
+      if (T.length) blocs.push(`<p class="nuit">La nuit, à ${nombre(hier.nuit.alt)} m : jusqu’à <b>${degres(Math.min(...T))} °C</b> dehors</p>`);
+    }
+    if (a < b) {
+      const propre = jr && !jr.haut.principal && jr.haut.hourly; // sinon, la prévision au point le plus haut de la sortie
+      const r = resumeSortie(propre ? { hourly: jr.haut.hourly } : j, a, b);
+      if (r) blocs.push(enTete(a, b, propre ? jr.haut.alt : j.elevation) + lignesResume(r));
+    }
+    nuitTombee = so.nuit;
+    if (so.nuit >= fin) break;
+  }
+  return blocs.length ? `<div class="resume"><h3>Pendant ta sortie</h3>${blocs.join('')}</div>` : '';
+}
+
+function renduPendant(j, debut, fin) {
+  if (!debut || !fin) return '';
+  if (debut.toDateString() !== fin.toDateString()) return renduJours(j, debut, fin);
+  const r = resumeSortie(j, debut, fin);
+  return r ? `<div class="resume"><h3>Pendant ta sortie</h3>${enTete(debut, fin, j.elevation)}${lignesResume(r)}</div>` : '';
 }
 
 function renduStation(s) {
@@ -98,7 +151,6 @@ export const derniereMeteo = () => lire('meteo-derniere');
 
 export function renduMeteo(j, debut = null, fin = null) {
   if (!j || !j.daily) return '<p class="vide">Pas encore de prévision.</p>';
-  const res = resumeSortie(j, debut, fin);
   const d = j.daily, h = j.hourly;
   const jours = d.time.map((t, i) => {
     const date = new Date(t + 'T12:00');
@@ -111,9 +163,10 @@ export function renduMeteo(j, debut = null, fin = null) {
   const nb = '\u00a0';
   let lignes = '';
   let n = 0, jourPrec = '';
-  for (let i = 0; i < h.time.length && n < 16; i++) {
+  for (let i = 0; i < h.time.length && n < 40; i++) {
     const t = new Date(h.time[i]);
     if (t.getTime() < maintenant - 3600e3 || t.getHours() % 3) continue;
+    if (n >= 16 && !(fin && t <= fin)) break; // 48 h, ou jusqu'au retour de la sortie
     n++;
     const jour = t.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' });
     if (jour !== jourPrec) { lignes += `<tr class="jour"><td colspan="5">${jour}</td></tr>`; jourPrec = jour; }
@@ -124,7 +177,7 @@ export function renduMeteo(j, debut = null, fin = null) {
       <td>${nombre(h.wind_speed_10m[i])} <span class="petit">/${nb}${nombre(h.wind_gusts_10m[i])}</span></td><td>${precip}</td><td>${iso}</td></tr>`;
   }
   const quand = new Date(j._date);
-  return `${res ? renduResume(res, j, debut, fin) : ''}${j._station ? renduStation(j._station) : ''}<div class="meteo-jours">${jours}</div>
+  return `${renduPendant(j, debut, fin)}${j._station ? renduStation(j._station) : ''}<div class="meteo-jours">${jours}</div>
     <h3 style="margin-top:14px">Heure par heure</h3>
     <div class="defile"><table class="horaire">
       <thead><tr><th>Heure</th><th>Temp. <span>ressenti</span></th><th>Vent <span>rafales</span></th><th>Précip.</th><th>Iso 0°</th></tr></thead>

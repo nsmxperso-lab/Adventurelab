@@ -4,7 +4,7 @@ import { distance, cap, cardinal, fmtDist, fmtDec, fmtDuree, nombre } from './ge
 import { urlTuile, chargerPois } from './zones.js';
 import { aUneCarte } from './pays.js';
 import { lireGPX, stats, plusProche, denivRestant, versGPX, profilSVG } from './gpx.js';
-import { $, esc, toast, ouvrirFeuille, fermerFeuille, confirmer, donnerFichier, lireFichier } from './ui.js';
+import { $, esc, insecable, toast, ouvrirFeuille, fermerFeuille, confirmer, donnerFichier, lireFichier } from './ui.js';
 import { ouvrirZones, ouvrirZoneTraces } from './horsligne.js';
 
 const COULEURS = ['#d6127e', '#9438c9', '#1f6fb2', '#e65100', '#2e7d32', '#c62828'];
@@ -12,6 +12,8 @@ const ATTR = '© <a href="https://www.ign.fr" target="_blank" rel="noopener">IGN
 const VIDE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 // Une tuile qui manque se voit : des hachures, pas un fond vide qu'on pourrait prendre pour un terrain plat.
 const MANQUE = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><pattern id="h" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V14" stroke="#c9c5b4" stroke-width="5"/></pattern></defs><rect width="256" height="256" fill="#e9e8de"/><rect width="256" height="256" fill="url(#h)"/><rect x="58" y="112" width="140" height="32" rx="16" fill="#e9e8de"/><text x="128" y="133" text-anchor="middle" font-family="-apple-system,Arial,sans-serif" font-size="15" font-weight="600" fill="#5c6a70">Pas de carte ici</text></svg>`);
+// Les bulles s'ouvrent à côté des boutons et sous la pastille du jour, jamais dessous.
+const BULLE = { maxWidth: 250, autoPanPaddingTopLeft: [12, 84], autoPanPaddingBottomRight: [74, 24] };
 const TYPES_POINT = { source: 'Source / eau', abri: 'Abri', bivouac: 'Bivouac', voiture: 'Voiture / départ', vue: 'Point de vue', autre: 'Autre' };
 
 let carte, fonds = {}, pentes, gPois, gTraces, gPoints, gMesure, gEnreg;
@@ -81,12 +83,12 @@ export async function initCarte() {
   majInfos();
 }
 
-let zoomAttente = null; // trace à montrer dès que la carte sera visible
+let zoomAttente = null; // traces à montrer dès que la carte sera visible
 export function rafraichir() {
   if (!carte) return;
   setTimeout(() => {
     carte.invalidateSize();
-    if (zoomAttente) { zoomTrace(zoomAttente); zoomAttente = null; }
+    if (zoomAttente) { zoomTrace(...zoomAttente); zoomAttente = null; }
   }, 50);
 }
 export function centre() { const c = carte.getCenter(); return { lat: c.lat, lon: c.lng }; }
@@ -242,7 +244,7 @@ export async function afficherPois() {
         <div class="rang"><button class="btn" data-a="cible">Y aller</button>${p.lien ? `<a class="btn" href="${esc(p.lien)}" target="_blank" rel="noopener">Fiche</a>` : ''}</div>`;
       d.querySelector('[data-a=cible]').onclick = () => { definirCible(p.lat, p.lon, p.nom); carte.closePopup(); };
       return d;
-    });
+    }, BULLE);
     gPois.addLayer(m);
   }
 }
@@ -273,11 +275,11 @@ async function chargerPoints() {
 function dessinerPoints() {
   gPoints.clearLayers();
   for (const p of pointsPerso) {
-    const m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="wpt"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) });
+    const m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="wpt"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }), zIndexOffset: 500 }); // devant les cabanes
     m.bindPopup(() => {
       const d = document.createElement('div');
       d.innerHTML = `<h3>${esc(p.nom)}</h3><div class="petit">${esc(TYPES_POINT[p.type] || p.type || '')}${p.ele != null ? ` · ${nombre(p.ele)} m` : ''}</div>
-        ${p.desc ? `<div>${esc(p.desc)}</div>` : ''}<div class="petit">${fmtDec(p.lat, p.lon)}</div>
+        ${p.desc ? `<div>${esc(insecable(p.desc))}</div>` : ''}<div class="petit">${fmtDec(p.lat, p.lon)}</div>
         <div class="rang"><button class="btn" data-a="cible">Y aller</button><button class="btn danger" data-a="suppr">Supprimer</button></div>`;
       d.querySelector('[data-a=cible]').onclick = () => { definirCible(p.lat, p.lon, p.nom); carte.closePopup(); };
       d.querySelector('[data-a=suppr]').onclick = async () => {
@@ -285,7 +287,7 @@ function dessinerPoints() {
         pointsPerso = pointsPerso.filter(x => x.id !== p.id); await ecrire('points', pointsPerso); dessinerPoints();
       };
       return d;
-    });
+    }, BULLE);
     gPoints.addLayer(m);
   }
 }
@@ -365,9 +367,10 @@ export async function ajouterTracesPretes(m) {
   const ids = [];
   for (const [i, t] of m.traces.entries()) {
     const cle = `${m.id}/${i}`;
+    const st = stats(t.points);
     let meta = traces.find(x => x.prete === cle);
+    if (!meta && (meta = await dejaImportee(t.points, st))) { meta.prete = cle; meta.ar = !!t.ar; }
     if (!meta) {
-      const st = stats(t.points);
       meta = { id: id(), nom: t.nom, couleur: COULEURS[traces.length % COULEURS.length], dist: st.dist, dPlus: st.dPlus, dMoins: st.dMoins, n: t.points.length, source: 'prete', prete: cle, ar: !!t.ar, date: Date.now() };
       await ecrire('trace:' + meta.id, t.points);
       traces.push(meta);
@@ -380,13 +383,24 @@ export async function ajouterTracesPretes(m) {
   if (neufs.length) await ajouterPointsImportes(neufs);
   await dessinerTraces();
   etat.traces = true; etat.points = true; appliquerCouches();
-  zoomAttente = ids[0] || null;
+  zoomAttente = m.jours > 1 ? ids : ids.slice(0, 1); // sur plusieurs jours, toutes les étapes ; sinon la trace principale, sans le plan B
   return ids;
 }
 
-async function zoomTrace(idt) {
-  const pts = await lire('trace:' + idt, []);
-  if (pts.length) carte.fitBounds(L.latLngBounds(pts.map(p => [p[0], p[1]])), { padding: [30, 30] });
+// La même trace, importée à la main depuis un GPX : même départ, même arrivée, même longueur. On la garde au lieu d'en ajouter une deuxième.
+async function dejaImportee(points, st) {
+  for (const t of traces) {
+    if (t.prete || Math.abs(t.dist - st.dist) > 0.03 * st.dist) continue;
+    const p = await lire('trace:' + t.id, []);
+    if (p.length > 1 && distance(p[0], points[0]) < 40 && distance(p[p.length - 1], points[points.length - 1]) < 40) return t;
+  }
+  return null;
+}
+
+async function zoomTrace(...ids) {
+  let pts = [];
+  for (const idt of ids) pts = pts.concat(await lire('trace:' + idt, []));
+  if (pts.length) carte.fitBounds(L.latLngBounds(pts.map(p => [p[0], p[1]])), { paddingTopLeft: [24, 70], paddingBottomRight: [76, 40] }); // à l'écart des boutons
 }
 
 function ouvrirTraces() {

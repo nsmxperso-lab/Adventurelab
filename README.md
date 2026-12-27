@@ -15,6 +15,7 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 - Onglet Sortie, bouton « + Nouvelle » : pars d'une sortie prête (traces, horaires, conseils et matos déjà remplis) ou d'une fiche vide.
 - Fiche vide : importe le fichier GPX de l'itinéraire (onglet Carte, bouton traces).
 - Onglet Sortie : coche les traces de la sortie, puis suis la liste « Prêt à partir ? » : carte hors ligne autour des traces (en Wi-Fi), météo au point le plus haut, bulletin avalanche en hiver (BERA en France, SLF en Suisse), sac, quelqu'un prévenu, batterie.
+- Sortie de plusieurs jours : coche une trace par jour, dans l'ordre. Dis où tu dors et à quelle heure tu donnes des nouvelles le soir : c'est dans le message à envoyer. La météo se lit jour par jour, avec le froid de la nuit là où tu dors.
 - Une heure de demi-tour mise dans la sortie s'affiche sur la carte le jour venu, avec le temps avant la nuit.
 - Mets le téléphone en mode avion et vérifie que la carte s'affiche.
 
@@ -31,6 +32,7 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 - Cartes, pentes et photos en Suisse : © swisstopo. Le service demande de rester sous 600 requêtes par minute : l'appli espace ses téléchargements.
 - Avalanches en Suisse : WSL Institut pour l'étude de la neige et des avalanches SLF, [www.slf.ch](https://www.slf.ch) (CC BY 4.0)
 - Mesures en direct en Suisse : MétéoSuisse (données ouvertes)
+- Sentiers de la sortie « Pic de Madrès » : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), altitudes RGE ALTI © IGN
 - Cabanes et points d'eau : [refuges.info](https://www.refuges.info) (CC BY-SA)
 - Météo : [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)
 - Affichage de la carte : [Leaflet](https://leafletjs.com) (BSD 2)
@@ -38,6 +40,7 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 
 ## Versions
 
+- 1.4 : sorties sur plusieurs jours (plan heure par heure, où tu dors, nouvelles du soir, météo jour par jour), sortie « Pic de Madrès » prête, cases à cocher avant de partir au sommet, liste « Nuit en cabane en hiver », poêle et monoxyde de carbone dans le guide.
 - 1.3 : la Suisse (cartes, pentes, photos, bulletin avalanche, mesures en direct, secours), sorties prêtes, météo au point haut avec un deuxième avis sur le vent et l'alerte glace, aller-retour, hachures quand la carte manque.
 - 1.2 : check-list « Prêt à partir ? », BERA, carte autour des traces, nuit et demi-tour sur la carte.
 - 1.1 : nouveau style, météo heure par heure.

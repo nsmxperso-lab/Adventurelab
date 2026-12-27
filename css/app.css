@@ -221,6 +221,8 @@ table.horaire tr.jour td{border-top:0;padding:12px 6px 4px;font:600 16px/1.2 var
 .choix-trace{font-size:15px;font-weight:500;color:var(--encre);margin:0;cursor:pointer}
 .choix-trace .nom{font-weight:600}
 .duree{font:700 20px/1 var(--titre);font-variant-numeric:tabular-nums}
+.jour{display:inline-block}.jour::first-letter{text-transform:uppercase}
+.duree{white-space:nowrap}
 
 /* Visionneuse d'image */
 #visionneuse{position:fixed;top:0;left:0;right:0;bottom:calc(0px - var(--corr));z-index:3500;background:#000;display:flex;flex-direction:column}
@@ -238,6 +240,10 @@ table.horaire tr.jour td{border-top:0;padding:12px 6px 4px;font:600 16px/1.2 var
 
 /* Météo : l'essentiel de la sortie, puis la mesure en direct */
 .resume{background:var(--champ);border-radius:14px;padding:13px 15px;margin:0 0 10px}
+.resume .petit+ul{margin-top:6px}
+.resume ul+.petit,.resume .nuit+.petit{margin-top:14px}
+.resume .petit::first-letter{text-transform:uppercase}
+.resume .nuit{margin:0;padding:9px 0 0;border-top:1px solid var(--trait);font-size:15px}
 .resume h3{font:600 20px/1.1 var(--titre);letter-spacing:.2px}
 .resume ul{list-style:none;margin:8px 0 0;padding:0}
 .resume li{padding:7px 0 7px 14px;border-top:1px solid var(--trait);position:relative;font-size:15px}
@@ -246,3 +252,23 @@ table.horaire tr.jour td{border-top:0;padding:12px 6px 4px;font:600 16px/1.2 var
 .resume li.stop::before{background:var(--sos)}
 .resume li.gare,.resume li.stop{font-weight:600}
 .mesure{font-size:15px;margin:0 0 12px}
+
+/* Sorties prêtes : le choix, puis le plan heure par heure */
+.prete{border-top:1px solid var(--trait);padding:14px 0 18px}
+.prete label{margin-top:10px}
+.prete .rang{margin-top:0;flex-wrap:nowrap}
+.prete .rang input{flex:1 1 auto;min-width:0}
+.prete .rang>.btn{flex:none}
+#s-plan h3{margin:20px 0 4px}
+#s-plan .plan-jour{font:600 20px/1.1 var(--titre);letter-spacing:.2px;margin:16px 0 6px}
+.plan-jour::first-letter{text-transform:uppercase}
+.plan{list-style:none;margin:0;padding:0}
+.plan li{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--trait);font-size:15px}
+.plan li b{flex:none;width:5.4em;font:600 17px/1.32 var(--titre);letter-spacing:.2px;font-variant-numeric:tabular-nums}
+.plan li span{flex:1}
+.feu{font-weight:650;color:var(--ok);margin:10px 0 0}
+.feu:empty{display:none}
+.puces{margin:.4em 0 0;padding-left:20px;font-size:15px}
+.puces li{margin:.35em 0}
+.regle{font-weight:650;margin:2px 0 10px}
+textarea.court{min-height:48px}

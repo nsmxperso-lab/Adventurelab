@@ -1,5 +1,7 @@
 // Petits outils d'interface : feuille du bas, messages, partage.
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Une heure, une altitude ou une distance ne se coupe pas en bout de ligne (« 17 h 05 », « 2 469 m »).
+export const insecable = t => String(t ?? '').replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u00a0').replace(/(\d) (?=(?:h|m|km|min|cm)(?![\p{L}\d]))/gu, '$1\u00a0').replace(/(\u00a0h) (?=\d\d(?!\d))/g, '$1\u00a0').replace(/« /g, '«\u00a0').replace(/ (?=[:;!?»])/g, '\u00a0');
 export const $ = (sel, racine = document) => racine.querySelector(sel);
 export const $$ = (sel, racine = document) => [...racine.querySelectorAll(sel)];
 
