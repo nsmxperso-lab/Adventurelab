@@ -40,6 +40,7 @@ C'est une appli web : pas d'App Store, elle s'installe depuis Safari et marche e
 
 ## Versions
 
+- 1.5 : pour une sortie prête, liste « À faire la veille » avec les numéros à appeler, vidéos à regarder, conseils sur la neige du parcours, et lien direct vers le bulletin avalanche.
 - 1.4 : sorties sur plusieurs jours (plan heure par heure, où tu dors, nouvelles du soir, météo jour par jour), sortie « Pic de Madrès » prête, cases à cocher avant de partir au sommet, liste « Nuit en cabane en hiver », poêle et monoxyde de carbone dans le guide.
 - 1.3 : la Suisse (cartes, pentes, photos, bulletin avalanche, mesures en direct, secours), sorties prêtes, météo au point haut avec un deuxième avis sur le vent et l'alerte glace, aller-retour, hachures quand la carte manque.
 - 1.2 : check-list « Prêt à partir ? », BERA, carte autour des traces, nuit et demi-tour sur la carte.

@@ -4,13 +4,36 @@
 // Chaque point de trace : [latitude, longitude, altitude].
 // semaine : jour de la semaine proposé (0 = dimanche). jours : durée. Sur plusieurs jours, retour, demiTour et alerte sont ceux du dernier jour,
 // avec une trace par jour, dans l'ordre. soir : l'heure des nouvelles, chaque soir passé dehors. plan : les étapes de chaque jour.
+// avant : à faire la veille, avec des boutons [nom, lien]. videos : à regarder chez soi. neige : ce qu'il faut savoir du terrain. bulletin : le lien direct.
 export const SORTIES_PRETES = [
   {
     id: 'madres', nom: 'Pic de Madrès', lieu: 'Pyrénées, Capcir · 2 469 m',
     resume: '2 jours, nuit à la cabane Oller (gratuite, avec un poêle). Jour 1 : 9 km, +445 m. Jour 2 : +645 m jusqu’au sommet, puis retour.',
     semaine: 2, jours: 2, // les horaires de car ont été vérifiés pour un départ le mardi
     depart: '11:45', retour: '16:30', demiTour: '11:00', alerte: '18:00', soir: '18:00', mode: 'sac', modele: 'cabane-hiver',
-    massif: 'Capcir-Puymorens', regleBera: 'S’il passe à 3 sur 5, reporte la sortie.',
+    massif: 'Capcir-Puymorens', regleBera: 'À 3 sur 5, pas de sommet. Si tu n’es pas encore parti, reporte.',
+    bulletin: { url: 'https://meteofrance.com/meteo-montagne/formigueres/660821', aide: 'La page de Formiguères s’ouvre : touche « Risque d’avalanche ». Vérifie en haut le jour du bulletin, celui de la veille reste parfois affiché après 16 h.' },
+    avant: [
+      ['Raquettes réservées. Demande le prix pour 2 jours, s’ils sont ouverts vers 11 h 15, et jusqu’à quelle heure les rendre le lendemain. Demande aussi s’ils louent des chaussures de rando montantes.', [['Loisirs Passion', 'tel:+33468043747'], ['Skiset', 'tel:+33468044015'], ['Skimium', 'tel:+33468044599']]],
+      ['Chaussures essayées dans un escalier, avec les chaussettes de marche. Le talon ne se soulève pas. Des après-ski souples peuvent aller jusqu’à la cabane, pas au sommet.'],
+      ['Une paire de chaussettes sèches rangée dans le sac pour la nuit. Ne marche pas avec.'],
+      ['Billets de train enregistrés dans le téléphone, aller et retour.'],
+      ['Cars : appli FAIRTIQ installée, compte et paiement prêts. Prends aussi un peu de monnaie.', [['FAIRTIQ', 'https://fairtiq.com/fr/']]],
+      ['Courses faites : 2 midis, 1 soir, 1 petit-déjeuner, de quoi grignoter, et 2 litres d’eau. Rien qui demande du gaz.'],
+      ['Vidéos regardées, surtout celle sur le bulletin avalanche.']
+    ],
+    videos: [
+      ['Lire le bulletin avalanche', 'Tony Lamiche, guide · 13 min', 'https://www.youtube.com/watch?v=61UA9navlVU'],
+      ['Guide complet de la rando en raquettes', 'iLLi’co Randos · 11 min', 'https://www.youtube.com/watch?v=Bd4K930Kzn8'],
+      ['Comment ne plus jamais avoir froid', 'Mike Horn · 13 min. Garde le principe des couches, pas la tenue de pôle.', 'https://www.youtube.com/watch?v=Ur33DLD0hUU'],
+      ['Trek d’hiver en raquettes dans le Capcir', 'Romain Vandycke · 16 min', 'https://www.youtube.com/watch?v=7spsoXTrnKA']
+    ],
+    neige: [
+      'Le passage raide est en forêt, entre 1 975 et 2 050 m : une centaine de mètres, jusqu’à 38°, tournés vers le sud-ouest puis le nord-ouest. Ne t’arrête ni dedans ni dessous.',
+      'Au-dessus de la forêt, la trace reste sous 25° d’après le relief de l’IGN. Reste dessus, ne va pas voir les pentes plus raides à côté.',
+      'Dans le bulletin, le dessin en étoile montre en noir les pentes les plus dangereuses. Tu montes surtout côté ouest et sud-ouest : si l’un des deux est en noir, pas de sommet.',
+      'Redescends par ta trace de montée, jamais par l’est ni par le nord. De ce côté-là, il y a des couloirs, en glace certains hivers.'
+    ],
     nuit: 'Cabane Oller, 1 830 m (42.65632, 2.15317)',
     transport: 'Aller : car 560, Perpignan 8 h 30 – Mont-Louis 10 h 33, puis car 561, 10 h 40 – Formiguères 11 h 10.\nRetour : car 561, Formiguères 15 h 35 ou 17 h 05 (le dernier) – Mont-Louis 17 h 35, puis car 560, 17 h 56 – Perpignan 19 h 48.',
     itineraire: 'Jour 1 : de Formiguères à la cabane Oller par Puyvalador, le barrage, puis le Tour du Capcir (balisage rouge et jaune) et le refuge du Becet.\nJour 2 : Pic de Madrès si les conditions sont bonnes, demi-tour à 11 h au plus tard, puis retour à Formiguères par le même chemin.\nRepli si la cabane est pleine : refuge du Becet, 1 570 m (42.65556, 2.14371).',
@@ -22,7 +45,7 @@ export const SORTIES_PRETES = [
         ['11 h 45', 'Départ. Chemin goudronné et plat jusqu’à Puyvalador, 4,8 km, puis le barrage et la forêt.'],
         ['14 h – 14 h 30', 'Refuge du Becet, 1 570 m. Si tu y arrives après 16 h, dors là.'],
         ['Vers 15 h 30', 'Cabane Oller, 1 830 m. Donne des nouvelles en arrivant. Sans réseau, redescends sur le sentier jusqu’à en avoir.'],
-        ['Après 16 h', 'Relis le bulletin avalanche : le nouveau vaut pour demain.']
+        ['Après 16 h', 'Relis le bulletin avalanche. Vérifie qu’il est bien pour demain : c’est lui qui décide du sommet. Sans réseau ou sans nouveau bulletin, pas de sommet.']
       ],
       [
         ['7 h 45', 'Départ pour le sommet, si tout est coché plus bas. 1,5 km en forêt, puis un grand dôme dégagé. Grosse journée : environ 8 h 30 de marche en tout.'],
@@ -35,15 +58,16 @@ export const SORTIES_PRETES = [
       ]
     ],
     feuVert: [
-      'Bulletin avalanche à 2 sur 5 au maximum',
+      'Bulletin valable pour aujourd’hui, à 2 sur 5 au maximum, sans noir à l’ouest ni au sud-ouest',
       'Pas de brouillard ni de nuages bas, tu vois loin',
       'Pas de vent fort dans les arbres',
-      'La neige accroche sous les raquettes',
+      'Chaussures montantes qui tiennent la cheville, et les griffes des raquettes mordent dans la neige',
       'Bien dormi, pas froid, et au moins la moitié de la batterie'
     ],
     demiTourSi: [
       'Brouillard à la sortie de la forêt : le balisage, ce sont de petits piquets que la neige peut cacher.',
-      'Neige dure où ça glisse, même avec les raquettes.',
+      'Un « wouf » sous tes pieds, ou la neige qui se fissure autour de toi. Reviens tout de suite dans tes traces.',
+      'Glace, ou neige si dure que les griffes des raquettes ne mordent pas.',
       'Vent qui te déséquilibre. Le Madrès est connu pour ça.',
       '11 h passées. Si la neige est profonde, tu n’auras sans doute pas le temps d’aller au bout.'
     ],

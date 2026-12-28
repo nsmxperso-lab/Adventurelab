@@ -140,6 +140,16 @@ async function lieuxParJour(s) {
 // La prévision gardée dans le téléphone est-elle celle d'un autre endroit ?
 const ailleurs = (m, l) => !!(m && m._lieu && l) && (distance([l.lat, l.lon], [m._lieu.lat, m._lieu.lon]) > 25000 || (l.alt != null && Math.abs((m.elevation ?? l.alt) - l.alt) > 200));
 
+// La veille d'une sortie prête : ce qui reste à faire, les vidéos à regarder tant qu'il y a du réseau.
+const lien = ([nom, url]) => `<a class="btn" href="${esc(url)}"${url.startsWith('tel:') ? '' : ' target="_blank" rel="noopener"'}>${esc(nom)}</a>`;
+function renduAvant(s) {
+  const m = modelePret(s);
+  if (!m || !m.avant) return '';
+  return `<div class="bloc" id="s-avant"><h2>À faire la veille</h2>
+    ${m.avant.map(([t, liens], i) => `<label class="check choix-trace"><input type="checkbox" data-avant="${i}" ${s.avant && s.avant[i] ? 'checked' : ''}><span class="nom">${esc(insecable(t))}</span></label>${liens ? `<div class="rang liens-avant">${liens.map(lien).join('')}</div>` : ''}`).join('')}
+    ${m.videos ? `<h3>Vidéos à regarder chez toi</h3><p class="petit">Sur YouTube, il faut du réseau.</p><ul class="liste videos">${m.videos.map(([nom, par, url]) => `<li><a class="grow" href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(nom)}</b><div class="petit">${esc(insecable(par))}</div></a></li>`).join('')}</ul>` : ''}</div>`;
+}
+
 // Le plan d'une sortie prête : les étapes de chaque jour, puis ce qu'il faut cocher le matin avant de partir au sommet.
 function renduPlan(s) {
   const m = modelePret(s);
@@ -150,6 +160,7 @@ function renduPlan(s) {
     ${m.feuVert ? `<h3>Avant de partir au sommet</h3><p class="petit">À cocher le matin même. S’il en manque une, pas de sommet.</p>
     ${m.feuVert.map((t, i) => `<label class="check choix-trace"><input type="checkbox" data-vert="${i}" ${cocheAujourdhui(s, i) ? 'checked' : ''}><span class="nom">${esc(insecable(t))}</span></label>`).join('')}
     <p class="feu" id="s-feu"></p>` : ''}
+    ${m.neige ? `<h3>La neige sur ta trace</h3><ul class="puces">${m.neige.map(t => `<li>${esc(insecable(t))}</li>`).join('')}</ul>` : ''}
     ${m.demiTourSi ? `<h3>Demi-tour si</h3><ul class="puces">${m.demiTourSi.map(t => `<li>${esc(insecable(t))}</li>`).join('')}</ul>` : ''}</div>`;
 }
 // Une case cochée la veille ne compte pas : les conditions changent dans la nuit.
@@ -182,6 +193,7 @@ async function rendu() {
   s.debutTrace = s.lieu ? null : await lieuDe(s);
   const nuits = soirs(s).length;
   h += `<div class="bloc" id="s-pret"></div>
+  ${renduAvant(s)}
   ${renduPlan(s)}
   <div class="bloc">
     <label for="f-nom">Nom</label><input id="f-nom" data-k="nom" value="${esc(s.nom)}">
@@ -234,6 +246,7 @@ async function rendu() {
       if (['retour', 'debut'].includes(i.dataset.k)) rendu();
     });
   });
+  racine.querySelectorAll('[data-avant]').forEach(i => i.onchange = () => { s.avant = { ...(s.avant || {}), [i.dataset.avant]: i.checked }; sauver(); });
   racine.querySelectorAll('[data-vert]').forEach(i => i.onchange = () => {
     s.vert = { ...(s.vert || {}), [i.dataset.vert]: i.checked ? Date.now() : 0 };
     sauver(); majFeu(s);
@@ -319,7 +332,8 @@ async function majPret() {
       action: s.pret.bera ? (ouvert ? 'Masquer' : 'Voir') : null,
       faire: () => { beraOuvert = !ouvert; majPret(); },
       plus: !ouvert ? '' : `<div class="pret-plus">${pret && pret.regleBera ? `<p class="regle">${esc(pret.regleBera)}</p>` : ''}
-        <div class="rang" style="margin-top:0"><a class="btn accent" href="${lienBERA(region)}" target="_blank" rel="noopener">Ouvrir le BERA</a><button class="btn" id="b-capt">Joindre une capture</button></div>
+        <div class="rang" style="margin-top:0"><a class="btn accent" href="${pret && pret.bulletin ? pret.bulletin.url : lienBERA(region)}" target="_blank" rel="noopener">Ouvrir le BERA</a><button class="btn" id="b-capt">Joindre une capture</button></div>
+        ${pret && pret.bulletin ? `<p class="petit">${esc(insecable(pret.bulletin.aide))}</p>` : ''}
         ${captures.length ? `<div class="captures">${captures.map(c => `<figure><img src="${c.data}" data-c="${c.id}" alt="Capture du BERA"><figcaption>${quand(c.date)}<button class="icone-btn" data-supp="${c.id}" aria-label="Retirer cette capture">×</button></figcaption></figure>`).join('')}</div>` : ''}
         <label for="f-bera">À retenir</label>
         <textarea id="f-bera" placeholder="Niveau, pentes à éviter (orientations, altitudes), tendance pour le lendemain">${esc(s.beraNote || '')}</textarea>

@@ -270,5 +270,10 @@ table.horaire tr.jour td{border-top:0;padding:12px 6px 4px;font:600 16px/1.2 var
 .feu:empty{display:none}
 .puces{margin:.4em 0 0;padding-left:20px;font-size:15px}
 .puces li{margin:.35em 0}
+.liens-avant{margin:8px 0 10px;padding-left:36px;gap:8px}
+.liens-avant .btn{flex:0 0 auto;width:auto;padding:8px 14px;min-height:44px;font-size:15px}
+#s-avant h3{margin-top:20px}
+.videos a{color:inherit;text-decoration:none;display:block}
+.videos a b{text-decoration:underline;text-underline-offset:3px}
 .regle{font-weight:650;margin:2px 0 10px}
 textarea.court{min-height:48px}
