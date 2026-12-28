@@ -7,7 +7,7 @@ import { initGuide } from './guide.js';
 import { initSOS, montrerSOS } from './sos.js';
 import { $, $$, toast, fermerFeuille } from './ui.js';
 import { horsService } from './db.js';
-import { correctionBas } from './geo.js';
+import { bandeMorte } from './geo.js';
 
 const VUES = ['carte', 'sortie', 'matos', 'guide', 'sos'];
 const fait = {};
@@ -30,8 +30,8 @@ $$('#onglets button').forEach(b => b.onclick = () => {
 });
 window.addEventListener('hashchange', () => montrer(location.hash.slice(1)));
 
-// Barre d'onglets bien collée en bas de l'écran, même avec le bug d'iOS
-// (appli lancée depuis l'écran d'accueil : la zone d'affichage s'arrête parfois trop haut).
+// Secours si iOS compte quand même l'écran trop court (voir le haut de app.css) : la bande perdue en bas contient déjà
+// la marge de sécurité, la barre d'onglets n'a donc plus à la réserver. Rien ne doit être poussé dans cette bande : iOS n'y dessine rien.
 const sonde = document.createElement('div');
 sonde.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
 document.body.appendChild(sonde);
@@ -45,16 +45,14 @@ function corrigerBas() {
   const hFixe = sonde.getBoundingClientRect().height;
   const hauteurFenetre = hFixe > 0 ? Math.min(window.innerHeight, hFixe) : window.innerHeight;
   const margeHaut = parseFloat(getComputedStyle(sonde).paddingTop) || 0;
-  let mode = 'auto';
-  try { mode = localStorage.getItem('barre-bas') || 'auto'; } catch (e) {}
-  const c = correctionBas({ standalone, hauteurEcran, hauteurFenetre, margeHaut, mode });
-  document.documentElement.style.setProperty('--corr', c + 'px');
+  const perdu = bandeMorte({ standalone, hauteurEcran, hauteurFenetre, margeHaut });
+  if (perdu) document.documentElement.style.setProperty('--bas', `max(0px, calc(env(safe-area-inset-bottom, 0px) - ${perdu}px))`);
+  else document.documentElement.style.removeProperty('--bas');
 }
 ['resize', 'orientationchange', 'pageshow'].forEach(e => window.addEventListener(e, () => setTimeout(corrigerBas, 120)));
-window.addEventListener('reglage-barre', corrigerBas);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(corrigerBas, 120); });
 document.addEventListener('focusout', () => setTimeout(corrigerBas, 400));
-corrigerBas(); setTimeout(corrigerBas, 600);
+corrigerBas(); setTimeout(corrigerBas, 600); setTimeout(corrigerBas, 2000);
 
 async function demarrer() {
   try { await initCarte(); } catch (e) { console.error(e); toast('Erreur au chargement de la carte'); }

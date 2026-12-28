@@ -9,11 +9,12 @@ import { ouvrirZoneTraces } from './horsligne.js';
 import { enSuisse } from './pays.js';
 import { chargerSLF, dernierSLF } from './suisse.js';
 import { SORTIES_PRETES } from '../data/sorties.js';
-import { MODELES } from '../data/listes.js';
+import { MODELES, separerBatons } from '../data/listes.js';
 
 let sorties = [], active = null, racine = null;
 let beraOuvert = null; // null : ouvert tant que ce n'est pas fait ; sinon le choix de l'utilisateur
 let slfOuvert = false;
+let volet = null; // volet choisi à la main ; null : le plus utile selon la date
 const COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 export async function initSortie(el) {
@@ -22,6 +23,7 @@ export async function initSortie(el) {
   for (const s of sorties) if (!Array.isArray(s.traceIds)) s.traceIds = s.traceId ? [s.traceId] : [];
   const ida = await lire('sortie-active');
   active = sorties.find(s => s.id === ida) || sorties[sorties.length - 1] || null;
+  if (sorties.map(s => separerBatons(s.liste || [], id)).some(Boolean)) await ecrire('sorties', sorties);
   await rendu();
 }
 
@@ -68,7 +70,7 @@ async function depuisModele(m, jour) {
     lieu: m.points[0] ? { lat: m.points[0].lat, lon: m.points[0].lon, nom: m.points[0].nom } : null, itineraire: insecable(m.itineraire), traceId: traceIds[0] || '', traceIds, mode: m.mode, participants: '', transport: insecable(m.transport), nuit: insecable(m.nuit), soir: m.soir || '', contactNom: '', contactTel: '', notes: insecable(m.notes),
     liste: modele ? modele.items.map(i => ({ id: id(), nom: i.nom, cat: i.cat, poids: '', fait: false })) : [], pret: {}, beraNote: ''
   };
-  sorties.push(s); active = s; beraOuvert = null; slfOuvert = false;
+  sorties.push(s); active = s; beraOuvert = null; slfOuvert = false; volet = null;
   await sauver(); await rendu();
   if (racine.parentElement) racine.parentElement.scrollTop = 0;
   toast('Sortie ajoutée. Il reste à télécharger la carte, en Wi-Fi.', 4500);
@@ -78,7 +80,7 @@ function nouvelle() {
   const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
   const f = new Date(d); f.setHours(17, 0, 0, 0);
   const s = { id: id(), nom: 'Nouvelle sortie', debut: local(d), retour: local(f), alerte: local(new Date(f.getTime() + 2 * 3600e3)), demiTour: '', lieu: null, itineraire: '', traceId: '', traceIds: [], mode: 'pied', participants: '', transport: '', contactNom: '', contactTel: '', notes: '', liste: [], pret: {}, beraNote: '' };
-  sorties.push(s); active = s; sauver(); rendu();
+  sorties.push(s); active = s; volet = 'fiche'; sauver(); rendu();
 }
 
 const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -155,8 +157,8 @@ function renduPlan(s) {
   const m = modelePret(s);
   if (!m || !m.plan) return '';
   const jour = n => { const d = lireDate(s.debut); if (!d) return `Jour ${n + 1}`; d.setDate(d.getDate() + n); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
-  return `<div class="bloc" id="s-plan"><h2>Le plan</h2>
-    ${m.plan.map((etapes, n) => `<h3 class="plan-jour">${jour(n)}</h3><ul class="plan">${etapes.map(([h, t]) => `<li><b>${esc(h)}</b><span>${esc(insecable(t))}</span></li>`).join('')}</ul>`).join('')}
+  return `<div class="bloc" id="s-plan">
+    ${m.plan.map((etapes, n) => `<h3 class="plan-jour">${jour(n)}</h3><ul class="plan">${etapes.map(([h, t]) => `<li data-quand="${n}|${esc(h)}"><b>${esc(h)}</b><span>${esc(insecable(t))}</span></li>`).join('')}</ul>`).join('')}
     ${m.feuVert ? `<h3>Avant de partir au sommet</h3><p class="petit">À cocher le matin même. S’il en manque une, pas de sommet.</p>
     ${m.feuVert.map((t, i) => `<label class="check choix-trace"><input type="checkbox" data-vert="${i}" ${cocheAujourdhui(s, i) ? 'checked' : ''}><span class="nom">${esc(insecable(t))}</span></label>`).join('')}
     <p class="feu" id="s-feu"></p>` : ''}
@@ -171,12 +173,48 @@ function majFeu(s) {
   z.textContent = tout ? `Tout y est, tu peux monter.${dt ? ` Demi-tour à ${fmtHeure(dt)}, où que tu sois.` : ''}` : '';
 }
 
+// Le jour même, l'étape en cours ressort et les étapes passées s'effacent.
+function majEtapes(s) {
+  const d = lireDate(s.debut); if (!d) return;
+  let ici = null;
+  racine.querySelectorAll('.plan li').forEach(l => {
+    const [n, h] = l.dataset.quand.split('|'), m = /^\D*(\d{1,2})\s*h(?:\s*(\d{2}))?/.exec(h);
+    l.classList.remove('passe', 'la');
+    if (!m) return;
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + +n, +m[1], +(m[2] || 0));
+    if (t.toDateString() !== new Date().toDateString()) { if (t < new Date()) l.classList.add('passe'); return; }
+    if (t <= new Date()) { if (ici) ici.classList.replace('la', 'passe'); l.classList.add('la'); ici = l; }
+  });
+}
+
+const VOLETS = { preparer: 'Préparer', plan: 'Le plan', meteo: 'Météo', fiche: 'Fiche' };
+function voletUtile(s) {
+  const d = lireDate(s.debut), f = lireDate(s.retour), auj = new Date();
+  const m = modelePret(s);
+  return m && m.plan && d && f && auj >= new Date(d.getFullYear(), d.getMonth(), d.getDate()) && auj <= f ? 'plan' : 'preparer';
+}
+function montrerVolet(v) {
+  if (!racine.querySelector(`[data-volet="${v}"]`)) v = 'preparer';
+  racine.querySelectorAll('[data-volet]').forEach(z => { z.hidden = z.dataset.volet !== v; });
+  racine.querySelectorAll('.segments button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+  racine.querySelectorAll(`[data-volet="${v}"] textarea[data-k]`).forEach(etirer);
+}
+// les zones de texte montrent tout leur contenu, sans avoir à défiler dedans
+const etirer = z => { if (!z.scrollHeight) return; z.style.height = 'auto'; z.style.height = `${z.scrollHeight + 3}px`; };
+// « mar. 29 – mer. 30 décembre », ou « mardi 29 décembre » pour un seul jour
+function datesDe(s) {
+  const a = lireDate(s.debut), b = lireDate(s.retour); if (!a) return '';
+  if (!b || a.toDateString() === b.toDateString()) return a.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const memeMois = a.getMonth() === b.getMonth();
+  return `${a.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', ...(memeMois ? {} : { month: 'long' }) })} – ${b.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' })}`;
+}
+
 async function rendu() {
   const enLigne = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   let h = '';
   if (!enLigne && ios) h += `<div class="install"><b>Installe l’appli sur ton iPhone</b>Dans Safari : bouton Partager, puis « Sur l’écran d’accueil ». Elle marchera alors sans réseau.</div>`;
-  h += `<div class="entete"><div><h1>Sortie</h1><div class="sous">Prépare ta sortie et préviens quelqu’un.</div></div><button class="btn" id="s-new">+ Nouvelle</button></div>`;
+  h += `<div class="entete"><div><h1>Sortie</h1><div class="sous">${active ? `${sorties.length > 1 ? '' : `${esc(active.nom)}<br>`}<span class="jour">${datesDe(active)}</span>` : 'Prépare ta sortie et préviens quelqu’un.'}</div></div><button class="btn" id="s-new">+ Nouvelle</button></div>`;
   if (sorties.length > 1) {
     h += `<select id="s-choix" aria-label="Choisir la sortie">${sorties.map(s => `<option value="${s.id}" ${active && s.id === active.id ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}</select>`;
   }
@@ -192,29 +230,12 @@ async function rendu() {
   s.suisse = await passeEnSuisse(s);
   s.debutTrace = s.lieu ? null : await lieuDe(s);
   const nuits = soirs(s).length;
-  h += `<div class="bloc" id="s-pret"></div>
+  const plan = renduPlan(s);
+  const noms = Object.entries(VOLETS).filter(([k]) => k !== 'plan' || plan);
+  h += `<div class="segments" role="tablist">${noms.map(([k, n]) => `<button role="tab" data-v="${k}">${n}</button>`).join('')}</div>
+  <div class="volet" data-volet="preparer">
+  <div class="bloc" id="s-pret"></div>
   ${renduAvant(s)}
-  ${renduPlan(s)}
-  <div class="bloc">
-    <label for="f-nom">Nom</label><input id="f-nom" data-k="nom" value="${esc(s.nom)}">
-    <label for="f-debut">Départ</label><input id="f-debut" type="datetime-local" data-k="debut" value="${esc(s.debut)}">
-    <label for="f-retour">Retour prévu</label><input id="f-retour" type="datetime-local" data-k="retour" value="${esc(s.retour)}">
-    <label for="f-dt">Demi-tour au plus tard <span class="facultatif">facultatif</span></label><input id="f-dt" type="datetime-local" data-k="demiTour" value="${esc(s.demiTour || '')}">
-    <p class="petit">Affichée sur la carte le jour venu. Pour la calculer : onglet Guide, outil « Heure de demi-tour ».</p>
-    <label for="f-iti">Itinéraire</label><textarea id="f-iti" data-k="itineraire" placeholder="Étapes, refuge, sommet…">${esc(s.itineraire)}</textarea>
-    ${nuits ? `<label for="f-nuit">Où tu dors</label><textarea id="f-nuit" class="court" data-k="nuit" placeholder="Cabane, bivouac, avec les coordonnées">${esc(s.nuit || '')}</textarea>` : ''}
-    <label>Traces de la sortie</label>
-    <div id="s-traces">${traces.length ? traces.map(t => `<label class="check choix-trace"><input type="checkbox" data-trace="${t.id}" ${s.traceIds.includes(t.id) ? 'checked' : ''}><span class="nom" style="color:${t.couleur}">${esc(t.nom)}</span><span class="poids">${fmtDist(t.dist)}</span></label>`).join('') : '<p class="petit">Aucune trace pour l’instant : importe un GPX depuis la carte (bouton Traces).</p>'}</div>
-    <label for="f-mode">Façon de marcher</label><select id="f-mode" data-k="mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${k === s.mode ? 'selected' : ''}>${m.nom}</option>`).join('')}</select>
-    <div id="s-temps"></div>
-    <label>Lieu de départ</label>
-    <div class="petit" id="s-lieu">${s.lieu ? `${esc(s.lieu.nom || 'Point choisi')} · ${fmtDec(s.lieu.lat, s.lieu.lon)}` : 'Pas encore choisi'}</div>
-    <div class="rang"><button class="btn" id="s-lieu-carte">Centre de la carte</button><button class="btn" id="s-lieu-gps">Ma position</button>${s.traceIds.length ? '<button class="btn" id="s-lieu-trace">Début de la trace</button>' : ''}</div>
-    <label for="f-part">Avec qui</label><input id="f-part" data-k="participants" value="${esc(s.participants)}" placeholder="Prénoms, ou « seul »">
-    <label for="f-trans">Transport</label><textarea id="f-trans" class="court" data-k="transport" placeholder="Train, car, horaires…">${esc(s.transport)}</textarea>
-    <label for="f-notes">Notes</label><textarea id="f-notes" data-k="notes">${esc(s.notes)}</textarea>
-  </div>
-  <div class="bloc" id="s-soleil"></div>
   <div class="bloc" id="s-prevenir"><h2>Prévenir quelqu’un</h2>
     <p class="petit">Avant de partir, envoie ton plan à un proche qui ne vient pas. S’il n’a pas de nouvelles à l’heure prévue, il appelle les secours.</p>
     <div class="grille2"><div><label for="f-cnom">Son prénom</label><input id="f-cnom" data-k="contactNom" value="${esc(s.contactNom)}"></div>
@@ -224,18 +245,50 @@ async function rendu() {
     <label>Message</label><div class="bloc" id="s-msg" style="white-space:pre-wrap;font-size:15px;margin:6px 0"></div>
     <div class="rang"><button class="btn plein" id="s-envoyer">Envoyer</button><button class="btn" id="s-copier">Copier</button></div>
   </div>
+  </div>
+  ${plan ? `<div class="volet" data-volet="plan">${plan}</div>` : ''}
+  <div class="volet" data-volet="meteo">
   <div class="bloc"><h2>Météo</h2><div id="s-meteo"><p class="petit">Chargement…</p></div>
     <div class="rang"><button class="btn" id="s-meteo-maj">Mettre à jour la prévision</button></div>
   </div>
-  <div class="rang"><button class="btn danger" id="s-suppr">Supprimer cette sortie</button></div>`;
+  <div class="bloc" id="s-soleil"></div>
+  </div>
+  <div class="volet" data-volet="fiche">
+  <div class="bloc">
+    <label for="f-nom">Nom</label><input id="f-nom" data-k="nom" value="${esc(s.nom)}">
+    <label for="f-debut">Départ</label><input id="f-debut" type="datetime-local" data-k="debut" value="${esc(s.debut)}">
+    <label for="f-retour">Retour prévu</label><input id="f-retour" type="datetime-local" data-k="retour" value="${esc(s.retour)}">
+    <label for="f-dt">Demi-tour au plus tard <span class="facultatif">facultatif</span></label><input id="f-dt" type="datetime-local" data-k="demiTour" value="${esc(s.demiTour || '')}">
+    <p class="petit">Affichée sur la carte le jour venu. Pour la calculer : onglet Guide, outil « Heure de demi-tour ».</p>
+    <label for="f-iti">Itinéraire</label><textarea id="f-iti" data-k="itineraire" placeholder="Étapes, refuge, sommet…">${esc(s.itineraire)}</textarea>
+    ${nuits ? `<label for="f-nuit">Où tu dors</label><textarea id="f-nuit" class="court" data-k="nuit" placeholder="Cabane, bivouac, avec les coordonnées">${esc(s.nuit || '')}</textarea>` : ''}
+    <label>Traces de la sortie</label>
+    <div id="s-traces">${traces.length ? traces.map(t => `<label class="check choix-trace"><input type="checkbox" style="--coche:${t.couleur}" data-trace="${t.id}" ${s.traceIds.includes(t.id) ? 'checked' : ''}><span class="nom">${esc(t.nom)}</span><span class="poids">${fmtDist(t.dist)}</span></label>`).join('') : '<p class="petit">Aucune trace pour l’instant : importe un GPX depuis la carte (bouton Traces).</p>'}</div>
+    <label for="f-mode">Façon de marcher</label><select id="f-mode" data-k="mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${k === s.mode ? 'selected' : ''}>${m.nom}</option>`).join('')}</select>
+    <div id="s-temps"></div>
+    <label>Lieu de départ</label>
+    <div class="petit" id="s-lieu">${s.lieu ? `${esc(s.lieu.nom || 'Point choisi')} · ${fmtDec(s.lieu.lat, s.lieu.lon)}` : 'Pas encore choisi'}</div>
+    <div class="rang"><button class="btn" id="s-lieu-carte">Centre de la carte</button><button class="btn" id="s-lieu-gps">Ma position</button>${s.traceIds.length ? '<button class="btn" id="s-lieu-trace">Début de la trace</button>' : ''}</div>
+    <label for="f-part">Avec qui</label><input id="f-part" data-k="participants" value="${esc(s.participants)}" placeholder="Prénoms, ou « seul »">
+    <label for="f-trans">Transport</label><textarea id="f-trans" class="court" data-k="transport" placeholder="Train, car, horaires…">${esc(s.transport)}</textarea>
+    <label for="f-notes">Notes</label><textarea id="f-notes" data-k="notes">${esc(s.notes)}</textarea>
+  </div>
+  <div class="rang"><button class="btn danger" id="s-suppr">Supprimer cette sortie</button></div>
+  </div>`;
   racine.innerHTML = h;
 
   racine.querySelector('#s-new').onclick = choisirNouvelle;
   const choix = racine.querySelector('#s-choix');
-  if (choix) choix.onchange = () => { active = sorties.find(x => x.id === choix.value); beraOuvert = null; slfOuvert = false; sauver(); rendu(); };
-  // les zones de texte montrent tout leur contenu, sans avoir à défiler dedans
-  const etirer = z => { z.style.height = 'auto'; z.style.height = `${z.scrollHeight + 3}px`; };
-  racine.querySelectorAll('textarea[data-k]').forEach(z => { if (z.scrollHeight) etirer(z); z.addEventListener('input', () => etirer(z)); });
+  if (choix) choix.onchange = () => { active = sorties.find(x => x.id === choix.value); beraOuvert = null; slfOuvert = false; volet = null; sauver(); rendu(); };
+  racine.querySelectorAll('.segments button').forEach(b => b.onclick = () => {
+    volet = b.dataset.v; montrerVolet(volet);
+    // on repart du haut du volet, sans perdre les boutons de vue
+    const vue = racine.parentElement, haut = racine.querySelector('.volet:not([hidden])').offsetTop - b.parentElement.offsetHeight - 40;
+    if (vue && vue.scrollTop > haut) vue.scrollTop = Math.max(0, haut);
+  });
+  montrerVolet(volet || voletUtile(s));
+  majEtapes(s);
+  racine.querySelectorAll('textarea[data-k]').forEach(z => z.addEventListener('input', () => etirer(z)));
   racine.querySelectorAll('[data-k]').forEach(i => {
     const ev = i.tagName === 'SELECT' || i.type === 'datetime-local' || i.type === 'time' ? 'change' : 'input';
     i.addEventListener(ev, () => {
@@ -307,7 +360,7 @@ async function majPret() {
       faire: () => ouvrirZoneTraces(carteLeaflet(), manque.length ? manque : traces.filter(t => trous.some(c => c.id === t.id)), { apres: () => majPret() })
     });
   } else {
-    items.push({ cle: 'carte', auto: true, ok: false, titre: 'Carte hors ligne', detail: 'Coche les traces de ta sortie plus bas, ou télécharge une zone depuis la carte' });
+    items.push({ cle: 'carte', auto: true, ok: false, titre: 'Carte hors ligne', detail: 'Coche les traces de ta sortie dans « Fiche », ou télécharge une zone depuis la carte' });
   }
 
   const m = await derniereMeteo(), lm = await lieuMeteo(s);
@@ -519,7 +572,7 @@ async function majMeteo(forcer) {
   const lieu = (await lieuMeteo(s)) || (position ? { lat: position.lat, lon: position.lon, alt: null, nom: '' } : null);
   // jamais la météo d'une autre sortie sous celle-ci
   const autre = ailleurs(der, lieu);
-  const garde = !der ? '<p class="petit">Choisis un lieu de départ, puis mets à jour la prévision (il faut du réseau).</p>'
+  const garde = !der ? `<p class="petit">${lieu ? 'Pas encore de prévision. Mets-la à jour, il faut du réseau.' : 'Choisis un lieu de départ dans « Fiche », puis mets à jour la prévision. Il faut du réseau.'}</p>`
     : autre ? '<p class="petit">La dernière prévision est pour un autre endroit. Mets-la à jour, il faut du réseau.</p>' : renduMeteo(der, debut, fin);
   z.innerHTML = garde;
   if (!forcer) return;

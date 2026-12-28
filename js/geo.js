@@ -98,12 +98,11 @@ export const tempAltitude = (t, z1, z2) => t - 0.0065 * (z2 - z1);
 
 // Correction du bug iOS (appli sur l'écran d'accueil, barre d'état translucide) :
 // la zone d'affichage s'arrête trop haut, d'une hauteur égale à la barre d'état.
-// Renvoie de combien descendre les éléments collés en bas (0 si tout va bien).
-export function correctionBas({ standalone, hauteurEcran, hauteurFenetre, margeHaut, mode = 'auto' }) {
-  if (mode === 'non' || !standalone || !(margeHaut > 0)) return 0;
-  if (mode === 'forcer') return margeHaut;
+// Renvoie la hauteur perdue en bas de l’écran (0 si tout va bien).
+export function bandeMorte({ standalone, hauteurEcran, hauteurFenetre, margeHaut }) {
+  if (!standalone || !(margeHaut > 0)) return 0;
   const d = hauteurEcran - hauteurFenetre;
-  return d > 2 && d <= margeHaut + 2 ? Math.min(d, margeHaut) : 0;
+  return d > 2 && d <= margeHaut + 2 ? d : 0;
 }
 
 // BERA (bulletin avalanche de Météo-France) : il existe pour les Alpes, les Pyrénées et la Corse,

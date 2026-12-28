@@ -1,11 +1,12 @@
 // Onglet Matos : liste du sac pour la sortie, et inventaire de mon matos avec les poids.
 import { lire, ecrire, id } from './db.js';
 import { nombre } from './geo.js';
-import { esc, toast, ouvrirFeuille, fermerFeuille, confirmer } from './ui.js';
-import { MODELES, CATEGORIES } from '../data/listes.js';
+import { esc, insecable, toast, ouvrirFeuille, fermerFeuille, confirmer } from './ui.js';
+import { MODELES, CATEGORIES, separerBatons } from '../data/listes.js';
 import { sortieActive, sauver as sauverSortie } from './sortie.js';
 
-let racine = null, inventaire = [];
+let racine = null, inventaire = [], sacOuvert = false, minuteur = null;
+const POINTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 
 export async function initMatos(el) { racine = el; await rendu(); }
 export const rafraichirMatos = () => racine && rendu();
@@ -14,48 +15,63 @@ async function liste() {
   const s = sortieActive();
   if (s) { s.liste = s.liste || []; return { items: s.liste, titre: s.nom, sauver: sauverSortie }; }
   const l = await lire('liste-libre', []);
+  if (separerBatons(l, id)) await ecrire('liste-libre', l);
   return { items: l, titre: null, sauver: () => ecrire('liste-libre', l) };
 }
 
 const kg = g => g >= 1000 ? `${nombre(g / 1000, 1)} kg` : `${nombre(g)} g`;
 
 async function rendu() {
+  clearTimeout(minuteur);
   inventaire = await lire('inventaire', []);
   const L = await liste();
-  const fait = L.items.filter(i => i.fait).length;
-  const poids = L.items.reduce((a, i) => a + (+i.poids || 0), 0);
-  let h = `<div class="entete"><div><h1>Matos</h1><div class="sous">${L.titre ? `Sac pour : ${esc(L.titre)}` : 'Liste libre (crée une sortie pour avoir une liste par sortie)'}</div></div></div>
-  <div class="bloc">
-    <div class="chiffres"><div><b>${fait} / ${L.items.length}</b><span>dans le sac</span></div><div><b>${poids ? kg(poids) : '–'}</b><span>poids noté</span></div></div>
-    <div class="barre-prog"><i style="width:${L.items.length ? 100 * fait / L.items.length : 0}%"></i></div>
-    <div class="rang"><button class="btn plein" id="m-modele">Partir d’une liste type</button><button class="btn" id="m-ajout">+ Objet</button></div>
-    <div id="m-liste"></div>
-    ${L.items.length ? '<div class="rang"><button class="btn" id="m-decocher">Tout décocher</button><button class="btn danger" id="m-vider">Vider la liste</button></div>' : ''}
-  </div>
-  <div class="bloc"><h2>Mon matos</h2><p class="petit">Ce que tu possèdes, avec le poids : ajoute-le à la liste en un geste.</p>
+  const manque = L.items.filter(i => !i.fait), dedans = L.items.filter(i => i.fait);
+  racine.innerHTML = `<div class="entete"><div><h1>Matos</h1><div class="sous">${L.titre ? `Sac pour : ${esc(L.titre)}` : 'Liste libre (crée une sortie pour avoir une liste par sortie)'}</div></div></div>
+  ${L.items.length ? `<div class="bloc"><div class="sac-tete" id="m-tete"></div><div class="barre-prog sac"><i id="m-barre"></i></div></div>
+    ${manque.length ? `<div class="bloc"><div class="pret-tete"><h2>Il te manque</h2><span class="compte">${manque.length}</span></div><div id="m-manque"></div></div>` : ''}
+    ${dedans.length ? `<details class="bloc dedans" ${sacOuvert ? 'open' : ''}><summary><span class="sac-titre">Dans le sac</span><span class="compte">${dedans.length}</span></summary><div id="m-dedans"></div></details>` : ''}
+    <div class="rang"><button class="btn" id="m-ajout">+ Objet</button><button class="btn" id="m-modele">+ Liste type</button></div>
+    <div class="rang"><button class="btn" id="m-decocher">Tout décocher</button><button class="btn danger" id="m-vider">Vider la liste</button></div>`
+    : `<div class="bloc"><p class="vide">Liste vide. Pars d’une liste type, puis adapte-la.</p><div class="rang"><button class="btn plein" id="m-modele">Partir d’une liste type</button><button class="btn" id="m-ajout">+ Objet</button></div></div>`}
+  <div class="bloc" style="margin-top:28px"><h2>Mon matos</h2><p class="petit">Ce que tu possèdes, avec le poids : ajoute-le à la liste en un geste.</p>
     <ul class="liste" id="m-inv"></ul>
     <div class="rang"><button class="btn" id="m-inv-ajout">+ Ajouter à mon matos</button></div>
   </div>`;
-  racine.innerHTML = h;
 
-  const zl = racine.querySelector('#m-liste');
-  if (!L.items.length) zl.innerHTML = '<p class="vide">Liste vide. Pars d’une liste type, puis adapte-la.</p>';
-  for (const cat of [...CATEGORIES, '']) {
-    const items = L.items.filter(i => (CATEGORIES.includes(i.cat) ? i.cat : '') === cat);
-    if (!items.length) continue;
-    const bloc = document.createElement('div');
-    bloc.innerHTML = `<h3 style="margin:14px 0 2px">${esc(cat || 'Autre')}</h3>`;
-    for (const it of items) {
-      const d = document.createElement('div');
-      d.className = 'check' + (it.fait ? ' fait' : '');
-      d.innerHTML = `<input type="checkbox" ${it.fait ? 'checked' : ''} aria-label="Dans le sac"><span class="nom">${esc(it.nom)}</span><button class="icone-btn poids" style="width:auto;font-size:13px">${it.poids ? kg(+it.poids) : 'poids'}</button>`;
-      d.querySelector('input').onchange = async e => { it.fait = e.target.checked; await L.sauver(); rendu(); };
-      d.querySelector('.poids').onclick = () => editer(it, L);
-      d.querySelector('.nom').onclick = () => editer(it, L);
-      bloc.appendChild(d);
+  const compter = () => {
+    const t = racine.querySelector('#m-tete'); if (!t) return;
+    const n = L.items.filter(i => i.fait).length, poids = L.items.reduce((a, i) => a + (+i.poids || 0), 0);
+    t.innerHTML = `<b>${n}</b><span>${n === L.items.length ? 'objets, tout est dans le sac' : `sur ${L.items.length} dans le sac`}</span>${poids ? `<span class="sac-poids">${kg(poids)}</span>` : ''}`;
+    racine.querySelector('#m-barre').style.width = `${100 * n / L.items.length}%`;
+  };
+  compter();
+  const remplir = (zone, items) => {
+    if (!zone) return;
+    for (const cat of [...CATEGORIES, '']) {
+      const ici = items.filter(i => (CATEGORIES.includes(i.cat) ? i.cat : '') === cat);
+      if (!ici.length) continue;
+      zone.insertAdjacentHTML('beforeend', `<h3 class="sac-cat">${esc(cat || 'Autre')}</h3>`);
+      for (const it of ici) {
+        const d = document.createElement('div');
+        d.className = 'objet';
+        d.innerHTML = `<label><input type="checkbox" ${it.fait ? 'checked' : ''}><span>${esc(insecable(it.nom))}</span></label>${it.poids ? `<span class="poids">${kg(+it.poids)}</span>` : ''}<button class="icone-btn" aria-label="Modifier ${esc(it.nom)}">${POINTS}</button>`;
+        d.querySelector('input').onchange = async e => {
+          it.fait = e.target.checked;
+          d.classList.toggle('part', (zone.id === 'm-manque') === it.fait);
+          compter();
+          // l'objet change de liste un peu après, pour pouvoir en cocher plusieurs de suite sans que tout bouge
+          clearTimeout(minuteur); minuteur = setTimeout(rendu, 900);
+          await L.sauver();
+        };
+        d.querySelector('.icone-btn').onclick = () => { clearTimeout(minuteur); editer(it, L); };
+        zone.appendChild(d);
+      }
     }
-    zl.appendChild(bloc);
-  }
+  };
+  remplir(racine.querySelector('#m-manque'), manque);
+  remplir(racine.querySelector('#m-dedans'), dedans);
+  const sac = racine.querySelector('.dedans');
+  if (sac) sac.ontoggle = () => { sacOuvert = sac.open; };
 
   racine.querySelector('#m-modele').onclick = () => {
     const c = ouvrirFeuille('Partir d’une liste type', `<p class="petit">Les objets déjà dans ta liste ne sont pas ajoutés deux fois.</p>

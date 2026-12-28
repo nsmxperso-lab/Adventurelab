@@ -17,7 +17,7 @@ const bivouac = [
 ];
 const hiver = [
   ['Duvet confort 0 °C ou moins', 'Couchage'], ['Matelas isolant (ou deux)', 'Couchage'], ['Drap de sac', 'Couchage'],
-  ['Raquettes + bâtons', 'Sac'], ['Chaussures chaudes et imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'],
+  ['Raquettes', 'Sac'], ['Bâtons', 'Sac'], ['Chaussures chaudes et imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'],
   ['Sous-vêtements chauds (pas de coton)', 'Vêtements'], ['Doudoune', 'Vêtements'], ['Gants + sous-gants', 'Vêtements'],
   ['Deuxième bonnet pour dormir', 'Vêtements'], ['Chaussettes sèches pour la nuit', 'Vêtements'],
   ['Thermos', 'Cuisine et eau'], ['Gaz spécial froid (ou garder la cartouche au chaud)', 'Cuisine et eau'], ['Casserole pour faire fondre la neige', 'Cuisine et eau'],
@@ -26,7 +26,7 @@ const hiver = [
 // Cabane non gardée : pas de tente, et souvent un poêle sur place.
 const cabaneHiver = [
   ['Duvet', 'Couchage'], ['Matelas', 'Couchage'], ['Sac étanche pour le couchage', 'Sac'],
-  ['Raquettes + bâtons (ou à louer sur place)', 'Sac'], ['Chaussures chaudes et imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'],
+  ['Raquettes (ou à louer sur place)', 'Sac'], ['Bâtons', 'Sac'], ['Chaussures chaudes et imperméables', 'Vêtements'], ['Guêtres', 'Vêtements'],
   ['Sous-vêtements chauds (pas de coton)', 'Vêtements'], ['Doudoune', 'Vêtements'], ['Gants + sous-gants', 'Vêtements'],
   ['Deuxième bonnet pour dormir', 'Vêtements'], ['Chaussettes sèches pour la nuit', 'Vêtements'], ['Vêtements de rechange au sec', 'Vêtements'],
   ['Repas du soir et petit-déjeuner', 'Cuisine et eau'], ['Popote + couverts + gobelet', 'Cuisine et eau'], ['Thermos', 'Cuisine et eau'],
@@ -59,3 +59,16 @@ export const MODELES = [
 ];
 
 export const CATEGORIES = ['Sac', 'Vêtements', 'Couchage', 'Cuisine et eau', 'Navigation et sécurité', 'Santé et hygiène', 'Papiers et divers'];
+
+// Avant la 1.6, raquettes et bâtons étaient sur une seule ligne. Renvoie true si la liste a changé.
+export function separerBatons(liste, nouvelId) {
+  let change = false;
+  for (let i = 0; i < liste.length; i++) {
+    const m = /^Raquettes \+ bâtons(.*)$/.exec(liste[i].nom);
+    if (!m) continue;
+    liste[i].nom = 'Raquettes' + m[1];
+    if (!liste.some(x => x.nom === 'Bâtons')) liste.splice(i + 1, 0, { id: nouvelId(), nom: 'Bâtons', cat: liste[i].cat, poids: '', fait: liste[i].fait });
+    change = true;
+  }
+  return change;
+}

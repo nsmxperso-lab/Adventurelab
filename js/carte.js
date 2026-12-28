@@ -19,7 +19,7 @@ const TYPES_POINT = { source: 'Source / eau', abri: 'Abri', bivouac: 'Bivouac', 
 let carte, fonds = {}, pentes, gPois, gTraces, gPoints, gMesure, gEnreg;
 let marqueurMoi = null, cercleMoi = null, idWatch = null;
 export let position = null;           // dernière position {lat, lon, alt, prec, t}
-let suivre = false, capActuel = null, boussoleOn = false;
+let suivre = false, capActuel = null, capAffiche = 0, boussoleOn = false, refusDit = false;
 let etat = { fond: 'plan', pentes: false, pois: true, traces: true, points: true };
 let traces = [], pointsPerso = [];
 let suivi = null;                     // trace suivie {id, points, st}
@@ -62,7 +62,7 @@ export async function initCarte() {
   carte.on('dragstart', () => { if (suivre) { suivre = false; $('#b-pos').classList.remove('on'); } });
   carte.on('click', e => { if (mesure) { mesure.push([e.latlng.lat, e.latlng.lng]); dessinerMesure(); } });
 
-  $('#b-pos').onclick = () => { if (idWatch === null) demarrerGPS(true); else { suivre = true; $('#b-pos').classList.add('on'); if (position) carte.setView([position.lat, position.lon], Math.max(carte.getZoom(), 15)); } };
+  $('#b-pos').onclick = () => { autoriserCap(true); if (idWatch === null) demarrerGPS(true); else { suivre = true; $('#b-pos').classList.add('on'); if (position) carte.setView([position.lat, position.lon], Math.max(carte.getZoom(), 15)); } };
   $('#b-boussole').onclick = ouvrirBoussole;
   $('#b-couches').onclick = ouvrirCouches;
   $('#b-traces').onclick = ouvrirTraces;
@@ -130,7 +130,7 @@ function majMoi() {
   if (!position) return;
   const ll = [position.lat, position.lon];
   if (!marqueurMoi) {
-    marqueurMoi = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="pos-moi"><div class="cap"></div><div class="rond"></div></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, zIndexOffset: 1000 }).addTo(carte);
+    marqueurMoi = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="pos-moi"><svg class="cap" viewBox="-60 -60 120 120" aria-hidden="true"><defs><radialGradient id="faisceau" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="58"><stop offset=".15" stop-color="#1f6fb2" stop-opacity=".85"/><stop offset="1" stop-color="#1f6fb2" stop-opacity="0"/></radialGradient></defs><path d="M0 0L-30.7 -49.2A58 58 0 0 1 30.7 -49.2Z" fill="url(#faisceau)"/></svg><div class="rond"></div></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, zIndexOffset: 1000 }).addTo(carte);
     cercleMoi = L.circle(ll, { radius: position.prec || 0, color: '#1f6fb2', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(carte);
   } else {
     marqueurMoi.setLatLng(ll); cercleMoi.setLatLng(ll).setRadius(position.prec || 0);
@@ -142,7 +142,11 @@ function orienterMoi() {
   if (!marqueurMoi) return;
   const el = marqueurMoi.getElement(); if (!el) return;
   const d = el.querySelector('.pos-moi'), c = el.querySelector('.cap');
-  if (capActuel != null) { d.classList.add('oriente'); c.style.transform = `rotate(${capActuel}deg)`; }
+  if (capActuel != null) {
+    // toujours par le plus court chemin : de 359° à 1°, le faisceau ne fait pas tout le tour
+    capAffiche += ((capActuel - capAffiche) % 360 + 540) % 360 - 180;
+    d.classList.add('oriente'); c.style.transform = `rotate(${capAffiche}deg)`;
+  }
   else d.classList.remove('oriente');
 }
 
@@ -151,7 +155,7 @@ function ecouterCap() {
   if (boussoleOn) return;
   const surOrientation = e => {
     let h = null;
-    if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+    if (typeof e.webkitCompassHeading === 'number') { if (!(e.webkitCompassAccuracy < 0)) h = e.webkitCompassHeading; }
     else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;
     if (h == null) return;
     const ecran = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
@@ -163,14 +167,24 @@ function ecouterCap() {
   boussoleOn = true;
 }
 
-async function ouvrirBoussole() {
+// iOS ne donne le sens du téléphone qu'après un accord, demandé pendant un appui sur un bouton.
+async function autoriserCap(discret) {
+  if (boussoleOn) return true;
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       const r = await DeviceOrientationEvent.requestPermission();
-      if (r !== 'granted') { toast('Boussole refusée : autorise « Mouvement et orientation » dans Réglages > Safari'); return; }
+      if (r !== 'granted') {
+        if (!discret || !refusDit) toast('Sens du téléphone refusé. Ferme l’appli, rouvre-la, puis choisis « Autoriser »', 5000);
+        refusDit = true; return false;
+      }
     }
     ecouterCap();
   } catch (e) { /* pas de capteur */ }
+  return true;
+}
+
+async function ouvrirBoussole() {
+  if (!(await autoriserCap(false))) return;
   const corps = ouvrirFeuille('Boussole', `
     <div class="boussole"><svg viewBox="-110 -110 220 220" aria-hidden="true">
       <g id="rose">
@@ -415,8 +429,8 @@ function ouvrirTraces() {
   const ul = c.querySelector('#t-liste');
   for (const t of traces) {
     const li = document.createElement('li');
-    li.innerHTML = `<input type="checkbox" ${t.visible ? 'checked' : ''} aria-label="Afficher" style="width:22px;height:22px;flex:none;accent-color:${t.couleur}">
-      <div class="grow"><b style="color:${t.couleur}">${esc(t.nom)}</b><div class="petit">${fmtDist(t.dist)} · +${nombre(t.dPlus)} m / −${nombre(t.dMoins)} m${t.source === 'enregistrement' ? ' · enregistrée' : ''}${t.ar ? ' · aller-retour' : ''}</div></div>
+    li.innerHTML = `<input type="checkbox" ${t.visible ? 'checked' : ''} aria-label="Afficher" style="--coche:${t.couleur}">
+      <div class="grow"><b>${esc(t.nom)}</b><div class="petit">${fmtDist(t.dist)} · +${nombre(t.dPlus)} m / −${nombre(t.dMoins)} m${t.source === 'enregistrement' ? ' · enregistrée' : ''}${t.ar ? ' · aller-retour' : ''}</div></div>
       <button class="icone-btn" aria-label="Détails">›</button>`;
     li.querySelector('input').onchange = async e => { t.visible = e.target.checked; await ecrire('traces', traces); dessinerTraces(); };
     li.querySelector('button').onclick = () => detailTrace(t, c.querySelector('#t-detail'));
