@@ -29,7 +29,7 @@ export const SORTIES_PRETES = [
       ['Trek d’hiver en raquettes dans le Capcir', 'Romain Vandycke · 16 min', 'https://www.youtube.com/watch?v=7spsoXTrnKA']
     ],
     neige: [
-      'Le passage raide est en forêt, entre 1 975 et 2 050 m : une centaine de mètres, jusqu’à 38°, tournés vers le sud-ouest puis le nord-ouest. Ne t’arrête ni dedans ni dessous.',
+      'Le passage raide est en forêt, entre 1 975 et 2 050 m : environ 200 m de chemin, jusqu’à 38°, tournés vers le sud-ouest puis le nord-ouest. Passe-le de jour, jamais à la frontale : la neige y est dure le matin et il peut y avoir de la glace. Ne t’arrête ni dedans ni dessous.',
       'Au-dessus de la forêt, la trace reste sous 25° d’après le relief de l’IGN. Reste dessus, ne va pas voir les pentes plus raides à côté.',
       'Dans le bulletin, le dessin en étoile montre en noir les pentes les plus dangereuses. Tu montes surtout côté ouest et sud-ouest : si l’un des deux est en noir, pas de sommet.',
       'Redescends par ta trace de montée, jamais par l’est ni par le nord. De ce côté-là, il y a des couloirs, en glace certains hivers.'
@@ -48,9 +48,11 @@ export const SORTIES_PRETES = [
         ['Après 16 h', 'Relis le bulletin avalanche. Vérifie qu’il est bien pour demain : c’est lui qui décide du sommet. Sans réseau ou sans nouveau bulletin, pas de sommet.']
       ],
       [
-        ['7 h 45', 'Départ pour le sommet, si tout est coché plus bas. 1,5 km en forêt, puis un grand dôme dégagé. Grosse journée : environ 8 h 30 de marche en tout.'],
-        ['Vers 9 h 30', 'Sortie de la forêt, 2 190 m. Tu décides ici si tu continues.'],
-        ['10 h 30 – 11 h', 'Sommet. Demi-tour à 11 h, même si tu n’y es pas.'],
+        ['6 h 20', 'Réveil. Mange, bois, coche la liste plus bas. Laisse à la cabane ce qui ne sert pas là-haut, tu repasses par ici.'],
+        ['7 h 15', 'Départ pour le sommet, à la frontale au début. Grosse journée : environ 8 h 30 de marche en tout.'],
+        ['7 h 50', 'Passage raide, entre 1 975 et 2 050 m. S’il fait encore nuit, attends juste avant, vers 1 970 m. Si c’est de la glace ou si les griffes ne mordent pas, demi-tour : il faudra aussi le redescendre.'],
+        ['Vers 8 h 30', 'Sortie de la forêt, 2 190 m, juste après le lever du soleil. Tu décides ici si tu continues.'],
+        ['9 h 30 – 10 h 30', 'Sommet. N’avance pas plus loin, le bord est tout près au sud. Demi-tour à 11 h, même si tu n’y es pas.'],
         ['Vers 13 h', 'Cabane. Mange, balaie, ferme bien la porte.'],
         ['13 h 15', 'Départ au plus tard. Compte 3 h à 3 h 30 jusqu’à Formiguères.'],
         ['17 h 05', 'Dernier car, à Formiguères, Place. Il y en a un aussi à 15 h 35. Change à Mont-Louis, Porte de France : 17 h 35, puis car 560 à 17 h 56. Perpignan à 19 h 48.'],
