@@ -29,10 +29,15 @@ export const SORTIES_PRETES = [
       ['Trek d’hiver en raquettes dans le Capcir', 'Romain Vandycke · 16 min', 'https://www.youtube.com/watch?v=7spsoXTrnKA']
     ],
     neige: [
-      'Le passage raide est en forêt, entre 1 975 et 2 050 m : environ 200 m de chemin, jusqu’à 38°, tournés vers le sud-ouest puis le nord-ouest. Passe-le de jour, jamais à la frontale : la neige y est dure le matin et il peut y avoir de la glace. Ne t’arrête ni dedans ni dessous.',
+      'À 1 956 m, quitte la trace et prends la piste à droite (en vert sur la carte) : elle évite un raccourci à 38°. Le passage raide vient après, en rouge sur la carte, de 1 988 à 2 057 m : environ 200 m, tournés vers le sud-ouest puis le nord-ouest. Passe-le de jour, jamais à la frontale : la neige y est dure le matin et il peut y avoir de la glace. Ne t’arrête ni dedans ni dessous.',
       'Au-dessus de la forêt, la trace reste sous 25° d’après le relief de l’IGN. Reste dessus, ne va pas voir les pentes plus raides à côté.',
       'Dans le bulletin, le dessin en étoile montre en noir les pentes les plus dangereuses. Tu montes surtout côté ouest et sud-ouest : si l’un des deux est en noir, pas de sommet.',
       'Redescends par ta trace de montée, jamais par l’est ni par le nord. De ce côté-là, il y a des couloirs, en glace certains hivers.'
+    ],
+    // passages : dessinés sur la carte par-dessus la trace. couleur 'vert' (à prendre) ou 'rouge' (attention).
+    passages: [
+      { nom: 'Piste à prendre', couleur: 'vert', texte: 'À 1 956 m, prends la piste à droite, puis le virage en épingle à gauche. 120 m de plus que ma trace, mais bien moins raide.', points: [[42.65797,2.1583],[42.65794,2.15839],[42.65789,2.15853],[42.65778,2.15866],[42.65772,2.15882],[42.65762,2.15896],[42.65753,2.15911],[42.65747,2.15932],[42.6574,2.15952],[42.65735,2.15974],[42.65731,2.15982],[42.65732,2.15993],[42.65739,2.15991],[42.6575,2.15983],[42.6576,2.15974],[42.65766,2.15964],[42.65779,2.15951],[42.65788,2.15941],[42.65793,2.1594]] },
+      { nom: 'Passage raide', couleur: 'rouge', texte: 'De 1 988 à 2 057 m, environ 200 m. De jour seulement. Si le talon ne marque pas la neige ou si ça brille : demi-tour. Ne t’arrête pas dedans.', points: [[42.65793,2.15941],[42.65791,2.15969],[42.65786,2.15988],[42.65787,2.1599],[42.65799,2.15981],[42.65819,2.1598],[42.65816,2.15992],[42.65828,2.16048],[42.65832,2.16072],[42.65831,2.16096],[42.65816,2.16135]] }
     ],
     nuit: 'Cabane Oller, 1 830 m (42.65632, 2.15317)',
     transport: 'Aller : car 560, Perpignan 8 h 30 – Mont-Louis 10 h 33, puis car 561, 10 h 40 – Formiguères 11 h 10.\nRetour : car 561, Formiguères 15 h 35 ou 17 h 05 (le dernier) – Mont-Louis 17 h 35, puis car 560, 17 h 56 – Perpignan 19 h 48.',
@@ -50,7 +55,7 @@ export const SORTIES_PRETES = [
       [
         ['6 h 20', 'Réveil. Mange, bois, coche la liste plus bas. Laisse à la cabane ce qui ne sert pas là-haut, tu repasses par ici.'],
         ['7 h 15', 'Départ pour le sommet, à la frontale au début. Grosse journée : environ 8 h 30 de marche en tout.'],
-        ['7 h 50', 'Passage raide, entre 1 975 et 2 050 m. S’il fait encore nuit, attends juste avant, vers 1 970 m. Si c’est de la glace ou si les griffes ne mordent pas, demi-tour : il faudra aussi le redescendre.'],
+        ['7 h 50', 'À 1 956 m, attends le jour s’il fait encore nuit, puis prends la piste à droite (en vert sur la carte), pas tout droit. Ensuite vient le passage raide, en rouge, jusqu’à 2 057 m. Si c’est de la glace ou si les griffes ne mordent pas, demi-tour : il faudra aussi le redescendre.'],
         ['Vers 8 h 30', 'Sortie de la forêt, 2 190 m, juste après le lever du soleil. Tu décides ici si tu continues.'],
         ['9 h 30 – 10 h 30', 'Sommet. N’avance pas plus loin, le bord est tout près au sud. Demi-tour à 11 h, même si tu n’y es pas.'],
         ['Vers 13 h', 'Cabane. Mange, balaie, ferme bien la porte.'],

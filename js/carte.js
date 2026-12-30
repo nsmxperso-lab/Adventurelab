@@ -6,6 +6,7 @@ import { aUneCarte } from './pays.js';
 import { lireGPX, stats, plusProche, denivRestant, versGPX, profilSVG } from './gpx.js';
 import { $, esc, insecable, toast, ouvrirFeuille, fermerFeuille, confirmer, donnerFichier, lireFichier } from './ui.js';
 import { ouvrirZones, ouvrirZoneTraces } from './horsligne.js';
+import { SORTIES_PRETES } from '../data/sorties.js';
 
 const COULEURS = ['#d6127e', '#9438c9', '#1f6fb2', '#e65100', '#2e7d32', '#c62828'];
 const ATTR = '© <a href="https://www.ign.fr" target="_blank" rel="noopener">IGN</a>, <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>';
@@ -345,6 +346,20 @@ async function dessinerTraces() {
     if (pts.length < 2) continue;
     L.polyline(pts.map(p => [p[0], p[1]]), { color: '#fff', weight: 7, opacity: 0.85, interactive: false }).addTo(gTraces);
     L.polyline(pts.map(p => [p[0], p[1]]), { color: t.couleur, weight: 4, opacity: 1 }).bindTooltip(esc(t.nom), { sticky: true }).addTo(gTraces);
+  }
+  dessinerPassages();
+}
+
+// Les passages à connaître d'une sortie prête (piste à prendre, pente raide), tant que ses traces sont affichées.
+function dessinerPassages() {
+  for (const m of SORTIES_PRETES) {
+    if (!m.passages || !traces.some(t => t.visible && t.prete && t.prete.startsWith(m.id + '/'))) continue;
+    for (const p of m.passages) {
+      const bulle = `<h3>${esc(p.nom)}</h3><div>${esc(insecable(p.texte))}</div>`;
+      L.polyline(p.points, { color: '#fff', weight: 11, opacity: 0.95, interactive: false }).addTo(gTraces);
+      L.polyline(p.points, { color: p.couleur === 'vert' ? '#148c3c' : '#d7141e', weight: 7, opacity: 1, interactive: false }).addTo(gTraces);
+      L.polyline(p.points, { weight: 28, opacity: 0, className: `passage-${p.couleur}` }).bindPopup(bulle, BULLE).addTo(gTraces); // zone large pour le doigt
+    }
   }
 }
 
