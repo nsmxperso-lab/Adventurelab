@@ -4,8 +4,9 @@ import { place } from './zones.js';
 import { nombre } from './geo.js';
 import { toast, confirmer, donnerFichier, lireFichier } from './ui.js';
 
-export const VERSION = '1.6.2';
-const EXCLUS = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours';
+export const VERSION = '2.0';
+const CARTES = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours'; // ni sauvegardé, ni effacé par une restauration
+const CALCULES = k => k.startsWith('relief:') || k.startsWith('fond:');                       // se refait tout seul à partir du réseau
 
 export async function renduReglages(el) {
   const pl = await place();
@@ -16,7 +17,7 @@ export async function renduReglages(el) {
     <p><b>Sur iPhone</b> : ouvre l’appli dans Safari, bouton Partager, puis « Sur l’écran d’accueil ». Lance-la ensuite depuis son icône : elle marche alors sans réseau.</p>
     <p><b>Avant chaque sortie</b> : télécharge la zone (onglet Carte, bouton flèche), importe ta trace, mets à jour la météo, et teste en mode avion.</p></div></details>
   <details class="section"><summary>Sauvegarde de mes données</summary><div class="corps">
-    <p>Tes sorties, listes, traces, points et ta fiche SOS restent dans le téléphone. Si iOS manque de place, il peut les effacer : fais une sauvegarde de temps en temps et garde-la dans Fichiers ou iCloud.</p>
+    <p>Tes sorties, tes sommets et leurs photos, ton inventaire, tes traces, tes points et ta fiche SOS restent dans le téléphone. Si iOS manque de place, il peut les effacer : fais une sauvegarde de temps en temps et garde-la dans Fichiers ou iCloud.</p>
     <div class="rang"><button class="btn plein" id="r-export">Sauvegarder</button><button class="btn" id="r-import">Restaurer</button></div>
     <p class="petit">Les cartes téléchargées ne sont pas dans la sauvegarde : il faudra les retélécharger.</p></div></details>
   <details class="section"><summary>Stockage</summary><div class="corps">
@@ -25,12 +26,12 @@ export async function renduReglages(el) {
     <div class="rang">${persistant ? '' : '<button class="btn" id="r-persist">Demander à garder mes données</button>'}<button class="btn" id="r-cache">Vider les cartes vues en ligne</button></div>
     <p class="petit">« Vider » ne touche pas aux zones téléchargées.</p></div></details>
   <details class="section"><summary>À propos</summary><div class="corps">
-    <p>Aventure ${VERSION}. Cartes : © IGN, Géoplateforme (Licence Ouverte) en France, © swisstopo en Suisse. Avalanches en Suisse : WSL Institut pour l’étude de la neige et des avalanches SLF, <a href="https://www.slf.ch" target="_blank" rel="noopener">www.slf.ch</a> (CC BY 4.0). Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties. Sentiers de la sortie Pic de Madrès : © les contributeurs d’OpenStreetMap (ODbL). Météo : Open-Meteo.com (CC BY 4.0). Carte affichée avec Leaflet.</p>
+    <p>Aventure ${VERSION}. Cartes : © IGN, Géoplateforme (Licence Ouverte) en France, © swisstopo en Suisse. Avalanches en Suisse : WSL Institut pour l’étude de la neige et des avalanches SLF, <a href="https://www.slf.ch" target="_blank" rel="noopener">www.slf.ch</a> (CC BY 4.0). Cabanes et points d’eau : refuges.info (CC BY-SA), infos non garanties. Sommets et sentiers de la sortie Pic de Madrès : © les contributeurs d’OpenStreetMap (ODbL), complétés par Wikidata. Relief en 3D : RGE ALTI © IGN, et Terrain Tiles de Mapzen ailleurs (SRTM et GMTED2010 de l’USGS, EU-DEM de Copernicus, ETOPO1 de la NOAA, <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">détail</a>). Météo et recherche de lieux : Open-Meteo.com (CC BY 4.0), GeoNames. Carte affichée avec Leaflet. Icônes : Phosphor.</p>
     <p class="petit">Cette appli aide, mais ne remplace ni une carte papier, ni une boussole, ni le bon sens. En cas de doute, fais demi-tour.</p></div></details>`;
 
   el.querySelector('#r-export').onclick = async () => {
     const d = await tout();
-    for (const k of Object.keys(d)) if (EXCLUS(k)) delete d[k];
+    for (const k of Object.keys(d)) if (CARTES(k) || CALCULES(k)) delete d[k];
     const auj = new Date().toLocaleDateString('fr-FR').replace(/\//g, '-');
     await donnerFichier(`Sauvegarde Aventure ${auj}.json`, JSON.stringify({ app: 'aventure', version: VERSION, date: Date.now(), donnees: d }), 'application/json');
   };
@@ -41,7 +42,7 @@ export async function renduReglages(el) {
       const j = JSON.parse(await f.text());
       if (j.app !== 'aventure' || !j.donnees) throw new Error();
       if (!(await confirmer('Remplacer tes données actuelles par cette sauvegarde ?', 'Restaurer', true))) return;
-      for (const k of await cles('')) if (!EXCLUS(k)) await effacer(k);
+      for (const k of await cles('')) if (!CARTES(k)) await effacer(k);
       for (const [k, v] of Object.entries(j.donnees)) await ecrire(k, v);
       toast('Sauvegarde restaurée');
       setTimeout(() => location.reload(), 800);

@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Aventure">
-<meta name="description" content="Cartes IGN et swisstopo hors ligne, GPS, boussole, traces GPX, fiches de sortie, matos, guide de survie et écran SOS.">
+<meta name="description" content="Cartes IGN et swisstopo hors ligne, GPS, boussole, traces GPX, fiches de sortie, sommets faits, inventaire du matos, guide de survie et écran SOS.">
 <title>Aventure</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -32,9 +32,11 @@
       <button id="b-rec" title="Enregistrer ma trace" aria-label="Enregistrer ma trace"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></button>
     </div>
     <button class="ciel" id="ciel" hidden aria-label="Lumière du jour et demi-tour"></button>
+    <div class="so-ici" id="so-ici" hidden></div>
     <div class="infos-carte" id="infos-carte"></div>
   </section>
   <section id="v-sortie" class="vue" aria-label="Sortie"><div class="contenu" id="sortie"></div></section>
+  <section id="v-sommets" class="vue" aria-label="Sommets"><div class="contenu" id="sommets"></div></section>
   <section id="v-matos" class="vue" aria-label="Matos"><div class="contenu" id="matos"></div></section>
   <section id="v-guide" class="vue" aria-label="Guide"><div class="contenu" id="guide"></div></section>
   <section id="v-sos" class="vue" aria-label="SOS"><div class="contenu" id="sos"></div></section>
@@ -43,6 +45,7 @@
 <nav id="onglets" aria-label="Navigation">
   <button data-vue="carte" class="active"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Carte</button>
   <button data-vue="sortie"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>Sortie</button>
+  <button data-vue="sommets"><svg viewBox="0 0 24 24"><path d="M2.5 20L9.5 7l4 7 2-3.5L21.5 20z"/><path d="M9.5 7V2.5l4 1.5-4 1.5"/></svg>Sommets</button>
   <button data-vue="matos"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 9V6a3 3 0 0 1 6 0v3M9 14h6"/></svg>Matos</button>
   <button data-vue="guide"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8 7h8"/></svg>Guide</button>
   <button data-vue="sos"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>SOS</button>

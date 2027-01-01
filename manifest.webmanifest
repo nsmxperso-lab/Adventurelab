@@ -1,7 +1,7 @@
 {
   "name": "Aventure",
   "short_name": "Aventure",
-  "description": "Cartes IGN et swisstopo hors ligne, GPS, boussole, traces GPX, sorties, matos, guide de survie et SOS.",
+  "description": "Cartes IGN et swisstopo hors ligne, GPS, boussole, traces GPX, sorties, sommets faits et à faire, inventaire du matos, guide de survie et SOS.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

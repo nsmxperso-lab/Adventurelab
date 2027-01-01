@@ -3,22 +3,25 @@ import { initCarte, rafraichir } from './carte.js';
 import { initSortie } from './sortie.js';
 import { initCiel } from './ciel.js';
 import { initMatos, rafraichirMatos } from './matos.js';
+import { demarrerSommets, montrerSommets } from './sommets.js';
 import { initGuide } from './guide.js';
 import { initSOS, montrerSOS } from './sos.js';
 import { $, $$, toast, fermerFeuille } from './ui.js';
 import { horsService } from './db.js';
 import { bandeMorte } from './geo.js';
 
-const VUES = ['carte', 'sortie', 'matos', 'guide', 'sos'];
+const VUES = ['carte', 'sortie', 'sommets', 'matos', 'guide', 'sos'];
 const fait = {};
 
-async function montrer(v) {
+async function montrer(route) {
+  let [v, param] = String(route).split('/');
   if (!VUES.includes(v)) v = 'carte';
   fermerFeuille();
   $$('.vue').forEach(s => s.classList.toggle('active', s.id === 'v-' + v));
   $$('#onglets button').forEach(b => b.classList.toggle('active', b.dataset.vue === v));
   if (v === 'carte') rafraichir();
   if (v === 'sortie') await initSortie($('#sortie'));
+  if (v === 'sommets') await montrerSommets($('#sommets'), param);
   if (v === 'matos') { if (!fait.matos) { fait.matos = true; await initMatos($('#matos')); } else rafraichirMatos(); }
   if (v === 'guide' && !fait.guide) { fait.guide = true; initGuide($('#guide')); }
   if (v === 'sos') { if (!fait.sos) { fait.sos = true; await initSOS($('#sos')); } montrerSOS(); }
@@ -57,6 +60,7 @@ corrigerBas(); setTimeout(corrigerBas, 600); setTimeout(corrigerBas, 2000);
 async function demarrer() {
   try { await initCarte(); } catch (e) { console.error(e); toast('Erreur au chargement de la carte'); }
   await initSortie($('#sortie'));
+  try { await demarrerSommets(); } catch (e) { console.error(e); }
   try { initCiel(); } catch (e) { console.error(e); }
   const v = location.hash.slice(1);
   if (v && v !== 'carte') montrer(v);

@@ -10,6 +10,8 @@ import { enSuisse } from './pays.js';
 import { chargerSLF, dernierSLF } from './suisse.js';
 import { SORTIES_PRETES } from '../data/sorties.js';
 import { MODELES, separerBatons } from '../data/listes.js';
+import { sommetAPlanter, planterDepuisSortie } from './sommets.js';
+import { icone } from './icones.js';
 
 let sorties = [], active = null, racine = null;
 let beraOuvert = null; // null : ouvert tant que ce n'est pas fait ; sinon le choix de l'utilisateur
@@ -81,6 +83,19 @@ function nouvelle() {
   const f = new Date(d); f.setHours(17, 0, 0, 0);
   const s = { id: id(), nom: 'Nouvelle sortie', debut: local(d), retour: local(f), alerte: local(new Date(f.getTime() + 2 * 3600e3)), demiTour: '', lieu: null, itineraire: '', traceId: '', traceIds: [], mode: 'pied', participants: '', transport: '', contactNom: '', contactTel: '', notes: '', liste: [], pret: {}, beraNote: '' };
   sorties.push(s); active = s; volet = 'fiche'; sauver(); rendu();
+}
+
+// Depuis l'onglet Sommets, « Prochains » : une fiche à son nom, avec la liste de matos qui va avec.
+export async function preparerSortie(o) {
+  const deja = sorties.find(s => s.objectif === o.id && new Date(s.retour) > new Date());
+  if (deja) { active = deja; volet = null; await sauver(); toast('Cette sortie est déjà commencée, la voilà'); return; }
+  nouvelle();
+  const m = MODELES.find(x => x.id === o.modele);
+  Object.assign(active, {
+    nom: o.nom, objectif: o.id, notes: o.note || '', lieu: o.lat != null ? { lat: o.lat, lon: o.lon, nom: o.alt ? o.nom : o.ou || o.nom } : null,
+    liste: m ? m.items.map(i => ({ id: id(), nom: i.nom, cat: i.cat, poids: '', fait: false })) : []
+  });
+  await sauver(); toast(m ? 'Sortie créée, avec sa liste de matos. Mets les dates.' : 'Sortie créée. Mets les dates.', 4500);
 }
 
 const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -233,6 +248,7 @@ async function rendu() {
   const plan = renduPlan(s);
   const noms = Object.entries(VOLETS).filter(([k]) => k !== 'plan' || plan);
   h += `<div class="segments" role="tablist">${noms.map(([k, n]) => `<button role="tab" data-v="${k}">${n}</button>`).join('')}</div>
+  <div id="s-fini"></div>
   <div class="volet" data-volet="preparer">
   <div class="bloc" id="s-pret"></div>
   ${renduAvant(s)}
@@ -333,6 +349,11 @@ async function rendu() {
   majCalculs();
   majMeteo(false);
   majPret();
+  sommetAPlanter(s).then(p => {
+    const z = racine.querySelector('#s-fini'); if (!z || !p || active !== s) return;
+    z.innerHTML = `<div class="bloc so-prop"><div class="so-prop-tete">${icone('t-drapeau')}<div class="grow"><h2>C’est fait ?</h2><p>Ajoute ${esc(p.nom)} à tes sommets, avec ta photo là-haut.</p></div></div><div class="rang"><button class="btn plein">L’ajouter</button></div></div>`;
+    z.querySelector('.btn').onclick = () => planterDepuisSortie(p);
+  }).catch(() => {});
 }
 
 /* ---------- Check-list « Prêt à partir ? » ---------- */

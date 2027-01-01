@@ -40,6 +40,13 @@ const journeeHiver = [
   ['Gants + sous-gants', 'Vêtements'], ['Tour de cou ou cagoule', 'Vêtements'],
   ['Thermos', 'Cuisine et eau'], ['Bulletin avalanche lu la veille', 'Navigation et sécurité']
 ];
+// Neige et glacier faciles, encadré. Ça se loue ou ça se prête dans les clubs : rien à acheter pour une première fois.
+const alpinisme = [
+  ['Piolet', 'Alpinisme'], ['Crampons', 'Alpinisme'], ['Casque', 'Alpinisme'], ['Baudrier', 'Alpinisme'], ['Deux mousquetons à vis', 'Alpinisme'],
+  ['Corde', 'Alpinisme'], ['DVA, pelle et sonde', 'Alpinisme'], ['Chaussures d’alpinisme (semelle rigide, pour les crampons)', 'Alpinisme'],
+  ['Guêtres', 'Vêtements'], ['Sous-vêtements chauds (pas de coton)', 'Vêtements'], ['Doudoune', 'Vêtements'], ['Gants + sous-gants', 'Vêtements'],
+  ['Tour de cou ou cagoule', 'Vêtements'], ['Thermos', 'Cuisine et eau'], ['Bulletin avalanche lu la veille', 'Navigation et sécurité']
+];
 const voyage = [
   ['Passeport / carte d’identité + photos ou copies', 'Papiers et divers'], ['Assurance voyage', 'Papiers et divers'], ['Carte bancaire + une de secours', 'Papiers et divers'],
   ['Adaptateur de prise', 'Papiers et divers'], ['Cadenas', 'Sac'], ['Gourde filtrante', 'Cuisine et eau'], ['Anti-moustiques', 'Santé et hygiène'],
@@ -50,15 +57,16 @@ const voyage = [
 const fabriquer = l => l.map(([nom, cat]) => ({ nom, cat }));
 
 export const MODELES = [
-  { id: 'journee', nom: 'Rando à la journée', items: fabriquer(base) },
-  { id: 'journee-hiver', nom: 'Rando à la journée en hiver', items: fabriquer([...base, ...journeeHiver]) },
+  { id: 'journee', nom: 'Sortie à la journée', items: fabriquer(base) },
+  { id: 'journee-hiver', nom: 'Journée en hiver', items: fabriquer([...base, ...journeeHiver]) },
   { id: 'bivouac', nom: 'Bivouac (beau temps)', items: fabriquer([...base, ...bivouac]) },
   { id: 'cabane-hiver', nom: 'Nuit en cabane en hiver', items: fabriquer([...base, ...cabaneHiver]) },
   { id: 'hiver', nom: 'Bivouac en hiver', items: fabriquer([...base, ...bivouac.filter(([n]) => !/^Duvet$|^Matelas$/.test(n)), ...hiver]) },
+  { id: 'alpinisme', nom: 'Piolet et crampons, avec un guide ou un club', court: 'Piolet et crampons', note: 'Pour une première fois, tout ce matos se loue, et ça s’apprend avec un guide ou un club. De petits crampons à chaînettes ne remplacent pas de vrais crampons.', items: fabriquer([...alpinisme, ...base]) },
   { id: 'voyage', nom: 'Voyage sac à dos', items: fabriquer([...voyage, ['Sac à dos', 'Sac'], ['Veste imperméable', 'Vêtements'], ['Téléphone + batterie externe', 'Navigation et sécurité']]) }
 ];
 
-export const CATEGORIES = ['Sac', 'Vêtements', 'Couchage', 'Cuisine et eau', 'Navigation et sécurité', 'Santé et hygiène', 'Papiers et divers'];
+export const CATEGORIES = ['Sac', 'Alpinisme', 'Vêtements', 'Couchage', 'Cuisine et eau', 'Navigation et sécurité', 'Santé et hygiène', 'Papiers et divers'];
 
 // Avant la 1.6, raquettes et bâtons étaient sur une seule ligne. Renvoie true si la liste a changé.
 export function separerBatons(liste, nouvelId) {

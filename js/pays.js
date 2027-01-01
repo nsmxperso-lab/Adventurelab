@@ -202,5 +202,8 @@ export function carteSuisse(z, x, y) {
 // En Suisse, ou à moins de 2 km environ.
 export const enSuisse = (lat, lon) => touche(SUISSE, 14, tx(lon, 14), ty(lat, 14));
 
+// En France, ou à moins de 2 km environ.
+export const enFrance = (lat, lon) => touche(FRANCE, 14, tx(lon, 14), ty(lat, 14));
+
 // Y a-t-il une carte détaillée à cet endroit ?
-export const aUneCarte = (lat, lon) => enSuisse(lat, lon) || touche(FRANCE, 14, tx(lon, 14), ty(lat, 14));
+export const aUneCarte = (lat, lon) => enSuisse(lat, lon) || enFrance(lat, lon);

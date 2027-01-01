@@ -1,5 +1,5 @@
 // Service worker : garde l'appli et les cartes disponibles sans réseau.
-const VERSION = 'v1.6.2';
+const VERSION = 'v2.0.0';
 const APP = 'app-' + VERSION;
 const NAV = 'navigation';   // tuiles vues en naviguant (plafonné)
 const ZONES = 'zones';      // tuiles des zones téléchargées (géré par l'appli)
@@ -13,7 +13,8 @@ const FICHIERS = [
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-512.png',
   'js/app.js', 'js/db.js', 'js/geo.js', 'js/pays.js', 'js/ui.js', 'js/carte.js', 'js/ciel.js', 'js/horsligne.js', 'js/zones.js', 'js/gpx.js', 'js/sortie.js',
   'js/meteo.js', 'js/suisse.js', 'js/matos.js', 'js/sos.js', 'js/guide.js', 'js/outils.js', 'js/reglages.js',
-  'data/guide.js', 'data/listes.js', 'data/sorties.js', 'data/stations.js',
+  'js/sommets.js', 'js/sommets-carte.js', 'js/base-sommets.js', 'js/photos.js', 'js/terrain.js', 'js/relief.js', 'js/affiche.js', 'js/inventaire.js', 'js/icones.js',
+  'data/guide.js', 'data/listes.js', 'data/sorties.js', 'data/stations.js', 'data/objets.js', 'data/sommets.txt',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'img/topo.svg'
 ];
 
