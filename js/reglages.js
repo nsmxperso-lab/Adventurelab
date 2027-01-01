@@ -4,7 +4,7 @@ import { place } from './zones.js';
 import { nombre } from './geo.js';
 import { toast, confirmer, donnerFichier, lireFichier } from './ui.js';
 
-export const VERSION = '2.0';
+export const VERSION = '2.0.1';
 const CARTES = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours'; // ni sauvegardé, ni effacé par une restauration
 const CALCULES = k => k.startsWith('relief:') || k.startsWith('fond:');                       // se refait tout seul à partir du réseau
 

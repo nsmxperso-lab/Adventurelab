@@ -375,8 +375,17 @@ async function ranger(r) {
 }
 
 /* ---------- Formulaire : ce qui est fait ---------- */
+// Les traces à proposer pour un sommet : celles qui passent à moins de 5 km, les autres jours de la même sortie, et celles déjà cochées.
+async function tracesPour(s) {
+  const toutes = await lire('traces', []), deja = new Set(s.traceIds || []);
+  if (s.lat == null) return toutes; // une aventure sans lieu : impossible de trier
+  const pres = new Set();
+  for (const t of toutes) if ((await lire('trace:' + t.id, [])).some(p => distance([p[0], p[1]], [s.lat, s.lon]) < 5000)) pres.add(t.id);
+  for (const o of await lire('sorties', [])) if ((o.traceIds || []).some(t => pres.has(t))) for (const t of o.traceIds) deja.add(t);
+  return toutes.filter(t => pres.has(t.id) || deja.has(t.id));
+}
 async function formulaire(s) {
-  const neuf = !sommets.some(x => x.id === s.id && x.etat === s.etat), traces = await lire('traces', []), sommet = estSommet(s);
+  const neuf = !sommets.some(x => x.id === s.id && x.etat === s.etat), traces = await tracesPour(s), sommet = estSommet(s);
   let etat = s.etat;
   const c = ouvrirFeuille(s.nom, `
     ${sommet ? `<div class="segments" role="tablist">${[['fait', 'Jusqu’en haut'], ['demi', 'Demi-tour']].map(([k, n]) => `<button role="tab" data-e="${k}">${n}</button>`).join('')}</div>` : ''}
