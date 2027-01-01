@@ -2,11 +2,23 @@
 import { tout, ecrire, cles, effacer } from './db.js';
 import { place } from './zones.js';
 import { nombre } from './geo.js';
-import { toast, confirmer, donnerFichier, lireFichier } from './ui.js';
+import { esc, toast, confirmer, donnerFichier, lireFichier, ouvrirFeuille, fermerFeuille } from './ui.js';
 
-export const VERSION = '2.0.2';
+export const VERSION = '2.0.3';
 const CARTES = k => k.startsWith('zone-tuiles:') || k === 'zones' || k === 'enreg-en-cours'; // ni sauvegardé, ni effacé par une restauration
 const CALCULES = k => k.startsWith('relief:') || k.startsWith('fond:');                       // se refait tout seul à partir du réseau
+
+// Ce que contient une sauvegarde, en clair ; vide s'il n'y a rien à reprendre.
+function resume(d) {
+  const n = (x, un, des) => x ? `${nombre(x)} ${x > 1 ? des : un}` : '', S = d.sommets || [], faits = S.filter(s => s.etat !== 'objectif').length;
+  return [n(faits, 'sommet', 'sommets'), n(S.length - faits, 'projet', 'projets'), n(Object.keys(d).filter(k => k.startsWith('photo:')).length, 'photo', 'photos'),
+    n((d.sorties || []).length, 'sortie', 'sorties'), n((d.inventaire || []).length, 'affaire dans l’inventaire', 'affaires dans l’inventaire'), n((d.traces || []).length, 'trace', 'traces'), n((d.points || []).length, 'point', 'points')].filter(Boolean).join(', ');
+}
+// Un message qui reste jusqu'à ce qu'on le ferme.
+function dire(titre, texte, bouton = 'Fermer', fin = null) {
+  const c = ouvrirFeuille(titre, `<p>${esc(texte)}</p><div class="rang"><button class="btn plein large">${esc(bouton)}</button></div>`, { onFermer: fin });
+  c.querySelector('button').onclick = fermerFeuille;
+}
 
 export async function renduReglages(el) {
   const pl = await place();
@@ -18,6 +30,7 @@ export async function renduReglages(el) {
     <p><b>Avant chaque sortie</b> : télécharge la zone (onglet Carte, bouton flèche), importe ta trace, mets à jour la météo, et teste en mode avion.</p></div></details>
   <details class="section"><summary>Sauvegarde de mes données</summary><div class="corps">
     <p>Tes sorties, tes sommets et leurs photos, ton inventaire, tes traces, tes points et ta fiche SOS restent dans le téléphone. Si iOS manque de place, il peut les effacer : fais une sauvegarde de temps en temps et garde-la dans Fichiers ou iCloud.</p>
+    ${navigator.standalone === false ? '<p><b>Tu es dans Safari.</b> L’appli de ton écran d’accueil a ses propres données : pour les sauvegarder ou les restaurer, ouvre-la depuis son icône.</p>' : ''}
     <div class="rang"><button class="btn plein" id="r-export">Sauvegarder</button><button class="btn" id="r-import">Restaurer</button></div>
     <p class="petit">Les cartes téléchargées ne sont pas dans la sauvegarde : il faudra les retélécharger.</p></div></details>
   <details class="section"><summary>Stockage</summary><div class="corps">
@@ -38,15 +51,20 @@ export async function renduReglages(el) {
   el.querySelector('#r-import').onclick = async () => {
     const [f] = await lireFichier('');
     if (!f) return;
+    let j = null;
+    try { j = JSON.parse(await f.text()); } catch (e) { /* illisible */ }
+    if (!j || j.app !== 'aventure' || !j.donnees) { dire('Ce n’est pas une sauvegarde', `« ${f.name} » n’est pas une sauvegarde Aventure. Le bon fichier s’appelle « Sauvegarde Aventure » suivi de la date, et finit par .json.`); return; }
+    const d = j.donnees, r = resume(d);
+    if (!r) { dire('Cette sauvegarde est vide', 'Il n’y a ni sortie, ni sommet, ni matos dedans. Elle a sans doute été faite depuis Safari ou depuis l’appli neuve : refais-la depuis l’appli où tu vois tes données.'); return; }
+    if (!(await confirmer(`Sauvegarde du ${new Date(j.date).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} : ${r}. Elle remplace ce qu’il y a dans cette appli.`, 'Restaurer', true))) return;
+    toast('Restauration en cours…', 60000);
     try {
-      const j = JSON.parse(await f.text());
-      if (j.app !== 'aventure' || !j.donnees) throw new Error();
-      if (!(await confirmer('Remplacer tes données actuelles par cette sauvegarde ?', 'Restaurer', true))) return;
-      for (const k of await cles('')) if (!CARTES(k)) await effacer(k);
-      for (const [k, v] of Object.entries(j.donnees)) await ecrire(k, v);
-      toast('Sauvegarde restaurée');
-      setTimeout(() => location.reload(), 800);
-    } catch (e) { toast('Ce fichier n’est pas une sauvegarde Aventure'); }
+      // d'abord écrire, ensuite enlever le reste : si la place manque, rien n'est perdu
+      for (const [k, v] of Object.entries(d)) await ecrire(k, v);
+      for (const k of await cles('')) if (!CARTES(k) && !(k in d)) await effacer(k);
+    } catch (e) { toast('Restauration arrêtée'); dire('Ça n’a pas marché', 'Le téléphone n’a pas accepté toutes les données, sans doute par manque de place. Garde ta sauvegarde, libère de la place et recommence.'); return; }
+    toast('Sauvegarde restaurée');
+    dire('C’est restauré', `${r[0].toUpperCase()}${r.slice(1)}.`, 'Voir mes sommets', () => { location.hash = '#sommets'; location.reload(); });
   };
   const p = el.querySelector('#r-persist');
   if (p) p.onclick = async () => {

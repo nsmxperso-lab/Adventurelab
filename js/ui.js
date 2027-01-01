@@ -63,8 +63,14 @@ export async function donnerFichier(nom, contenu, type) {
   try {
     const f = new File([blob], nom, { type });
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      await navigator.share({ files: [f], title: nom });
-      return;
+      try { await navigator.share({ files: [f] }); return; } // pas de titre : iOS peut en faire un second fichier, vide
+      catch (e) {
+        if (e.name !== 'NotAllowedError') throw e;
+        // préparation trop longue : iOS veut un nouveau toucher
+        const c = ouvrirFeuille('Ton fichier est prêt', `<p>${esc(nom)}</p><div class="rang"><button class="btn plein large">Enregistrer</button></div>`);
+        c.querySelector('button').onclick = () => { navigator.share({ files: [f] }).then(fermerFeuille, () => {}); };
+        return;
+      }
     }
   } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a');
@@ -77,7 +83,12 @@ export function lireFichier(accept, multiple = false) {
   return new Promise(res => {
     const i = document.createElement('input');
     i.type = 'file'; i.accept = accept; i.multiple = multiple;
-    i.onchange = () => res([...i.files]);
+    // dans la page : sinon iOS peut oublier le champ pendant qu'on cherche dans Fichiers, et rien ne revient
+    document.querySelectorAll('.champ-fichier').forEach(x => x.remove());
+    i.className = 'champ-fichier'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true');
+    i.onchange = () => { res([...i.files]); i.remove(); };
+    i.oncancel = () => i.remove();
+    document.body.appendChild(i);
     i.click();
   });
 }

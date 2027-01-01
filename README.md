@@ -53,6 +53,7 @@ Les photos, les sommets et l'inventaire restent dans le téléphone : rien n'est
 
 ## Versions
 
+- 2.0.3 : la restauration dit ce que contient la sauvegarde, et pourquoi quand ça ne marche pas ; choix de fichier plus sûr sur iPhone.
 - 2.0.2 : nouvelle icône.
 - 2.0.1 : un sommet ne propose plus que les traces qui passent près de lui, et les champs de date restent dans leur colonne sur iPhone.
 - 2.0 : onglet Sommets (faits, prochains, progression), sommets sur la carte avec photo, montée en 3D, image à partager, inventaire du matos, type de sortie « Piolet et crampons », et le bleu à la place de l'orange.

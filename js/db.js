@@ -35,7 +35,7 @@ export async function ecrire(cle, val) {
     const t = db.transaction(STORE, 'readwrite');
     t.objectStore(STORE).put(val, cle);
     t.oncomplete = () => res();
-    t.onerror = () => rej(t.error);
+    t.onerror = t.onabort = () => rej(t.error || new Error('écriture annulée'));
   });
 }
 

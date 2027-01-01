@@ -1,5 +1,5 @@
 // Service worker : garde l'appli et les cartes disponibles sans réseau.
-const VERSION = 'v2.0.2';
+const VERSION = 'v2.0.3';
 const APP = 'app-' + VERSION;
 const NAV = 'navigation';   // tuiles vues en naviguant (plafonné)
 const ZONES = 'zones';      // tuiles des zones téléchargées (géré par l'appli)
